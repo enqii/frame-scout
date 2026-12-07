@@ -208,3 +208,129 @@ Disposition: take over → F54; roadmap P53 (2026-11-17)
 
 ### 4. Test scope: only what is necessary (rule)
 Disposition: take over → F55; roadmap P53 (2026-11-17)
+
+## 2026-12-07
+
+Checked against `docs/ROADMAP.md`, `docs/BACKLOG.md`, `docs/BACKLOG-DONE.md` and the earlier
+ideas (keywords: undo, last mark, per folder, by folder, subfolder, sample, random, sleep,
+standby, battery, duplicate profile, copy a profile, all of, combine, install.log, partial).
+Closest existing items are named where they touch an idea. Sized with I47 in mind: each idea
+is small and names what it would leave out.
+
+### 1. Undo the last mark
+- **Problem:** with "Hide photos marked as no match" on, a mis-click on "No" makes the photo
+  vanish from the page at once (A24 reflow); finding it again means turning the filter off and
+  paging through the results. Marks are user data (`marks.json`, `NEVER_DELETED`).
+- **Solution sketch:** the app keeps the last few mark changes of the session in
+  `st.session_state` (profile, photo path, old state, new state). An "Undo last mark" button in
+  the results toolbar (disabled when the list is empty) writes the old state back through the
+  existing marks API under its lock. Nothing new on disk; the list is lost on a browser reload
+  (stated in the tooltip). The HTML gallery is left out.
+- **Affected:** `framescout_ui/results.py` (button, session list), possibly a small helper in
+  `framescout_core` marks module to set a state back; user guide "Marking and copying matches".
+- **Effort:** S.
+- **Risks:** an undo must not overwrite a mark that another tab changed in between (compare the
+  current state with the recorded new state and skip with a notice if they differ).
+- **Hold point:** no.
+
+### 2. Matches per folder
+- **Problem:** in a large tree (shoots or trips in subfolders) the matches of a profile often
+  cluster in a few folders, which is the answer the user actually wants ("which event was the
+  red car at?"), but the results only show a flat ranked grid.
+- **Solution sketch:** above a profile's results, a collapsed "Matches by folder" list counts the
+  shown results (top N of `results.json`) per parent folder, sorted by count, with the best rank
+  per folder. Clicking a folder filters the grid to it (display-time filter like "Hide photos
+  marked as no match"); "All folders" resets. Pure display logic over `results.json`, no
+  engine or format change.
+- **Affected:** `framescout_ui/results.py`, a small grouping function in `framescout_core`
+  (tested), user guide "Results".
+- **Effort:** S–M.
+- **Risks:** only reflects the top N, not the whole collection (say so in the caption); the
+  filtered grid reflows pages like A24; overlaps F8 (exclude subfolders at search time), which
+  this does not replace.
+- **Hold point:** no (UX decision on placement only).
+
+### 3. Try a profile on a sample before the full analysis
+- **Problem:** on a first search over tens of thousands of photos the analysis runs for hours
+  on a CPU before the user sees whether the profile's texts find anything; a bad profile costs
+  the whole wait. F18 (analyze ahead) and F10 (quick search) need the analysis to be done.
+- **Solution sketch:** an engine option `--sample N` (default off) picks N photos at random
+  (fixed seed per folder list, so a second try reuses the same, now cached, photos), analyzes
+  and ranks only them and writes the results as usual, labelled "sample of N of M photos". The
+  app offers "Try on 500 photos" next to Start. The analyzed rows are normal cache rows, so the
+  later full search does not repeat them.
+- **Affected:** `framescout_engine.py` (CLI option, photo selection), `framescout_core`
+  (settings command line, run status label), `framescout_ui` (button, result caption), CLI
+  contract tests, `docs/DEVELOPMENT.md`, user guide.
+- **Effort:** M.
+- **Risks:** z-scores over a small sample are noisier than over the whole folder (scores are
+  relative to the photos searched; say so); a sample result must not be mistaken for the full
+  one (caption, and it replaces `results.json` like any search, F13 aside).
+- **Hold point:** new CLI option (additive, not breaking); otherwise none.
+
+### 4. Keep the PC awake during a long search
+- **Problem:** a CPU analysis of a large folder can take hours; Windows' default sleep timer
+  suspends the PC after 15–30 minutes without input, which pauses the run until someone wakes
+  the PC, so an overnight search may not progress at all.
+- **Solution sketch:** while the engine analyzes (not while it idles), it calls
+  `SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)` through `ctypes` (standard
+  library, Windows only) and clears it at the end or on a stop; the display may still turn off.
+  On Linux/WSL it does nothing (documented). A setting "Keep the PC awake while analyzing"
+  (default on) passes `--keep-awake`/`--no-keep-awake`.
+- **Affected:** `framescout_engine.py` (small context manager), settings and command line in
+  `framescout_core`, `framescout_ui/settings.py`, user guide, `docs/ARCHITECTURE.md`.
+- **Effort:** S.
+- **Risks:** a laptop on battery could drain; the request ends with the process, so a killed
+  engine cannot leave the PC sleepless. Not testable without Windows (unit test with a fake
+  `ctypes` call only).
+- **Hold point:** runtime check on Windows needed ("not runtime-tested" otherwise); additive
+  CLI option.
+
+### 5. Duplicate a profile
+- **Problem:** to try a variant of a profile (other search texts, another reference weight)
+  the user has to create a new profile and re-enter every field and upload the references
+  again, or change the working profile and lose its settings.
+- **Solution sketch:** a "Duplicate" button in the profile form creates "<name> (copy)" (next
+  free name) with the same fields and the reference images hard-linked or copied into the new
+  profile's `references/<slug>/` (the same helper the rename uses), saved through the normal
+  locked save of `profiles.json`. Marks are not copied (they belong to the original's results).
+- **Affected:** `framescout_ui` profile area, `framescout_core.profiles` (tested with
+  `tmp_path`), user guide "Profiles".
+- **Effort:** S.
+- **Risks:** must never overwrite an existing reference file or profile (existing rules apply);
+  a duplicated name with a different slug must not collide (`profile_slugs`).
+- **Hold point:** no (no schema change).
+
+### 6. "Must also show" texts per profile (AND search)
+- **Problem:** CLIP handles compositions poorly: "a dog on a beach" ranks dogs anywhere and
+  empty beaches high. Custom prompts are combined by their best match (OR), so there is no way
+  to ask for two things in one photo. F6 covers the opposite ("not this").
+- **Solution sketch:** an optional "Must also show" text per profile; in `framescout_scoring` a
+  photo's score becomes `min(z_main, z_also)` over the full image (crops are often too tight for
+  the second motif), so both must score above average. The text is encoded like a custom
+  prompt; no cache change.
+- **Affected:** profile validation and `search_fingerprint`, `framescout_scoring`,
+  `framescout_engine.py`, profile form, `assets/profiles.example.json`, tests, user guide.
+- **Effort:** M.
+- **Risks:** combining with crops and reference images needs a clear rule; the min may bury
+  photos where one motif is small; best designed together with F6 so both use one mechanism.
+- **Hold point:** yes: additive `profiles.json` field (schema change) and search quality
+  (needs a local evaluation set, E32/E20).
+
+### 7. An install log for failed installs
+- **Problem:** when `Install-FrameScout.bat` fails (download cut off, pip resolver error, proxy),
+  the reason scrolls past in a console window that the user closes; reporting the problem
+  means running the installer again and copying text by hand.
+- **Solution sketch:** the installer appends its own steps and the pip/download output to
+  `install.log` in the project folder (overwritten on each run, one previous run kept as
+  `install.log.1`) and its final error message names the file. Same in `Install-FrameScout.sh`.
+  "Clean up storage" does not touch it (tiny); the user guide's troubleshooting points to it
+  and asks to remove the user name from paths before sharing it.
+- **Affected:** `Install-FrameScout.bat`/`.sh`, `install_torch.py` (pass-through of its
+  output), `.gitignore`, user guide "Troubleshooting", `docs/ARCHITECTURE.md` (project folder
+  contents).
+- **Effort:** S.
+- **Risks:** redirecting output in a `.bat` file can hide progress bars (use a tee-like
+  approach in Python for the pip steps instead of batch redirection); the log contains local
+  paths and must never be committed.
+- **Hold point:** no (Windows runtime check of the `.bat` change needed).
