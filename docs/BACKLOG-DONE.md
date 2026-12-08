@@ -163,6 +163,7 @@ have their own IDs in `docs/BACKLOG.md`. The roadmap lines of finished work are 
 - [x] **I44 – Reduce defensive handling of rare cases, starting with the storage cleanup (simplification)** – done 2026-11-17, [PR #143](https://github.com/enqii/frame-scout/pull/143) (list), [PR #146](https://github.com/enqii/frame-scout/pull/146) (cleanup), [PR #148](https://github.com/enqii/frame-scout/pull/148) (uninstall), [PR #149](https://github.com/enqii/frame-scout/pull/149) (install check, free-space check)
 - [x] **I57 – Remove the own uninstaller (F56 (2))** – done 2026-12-08, [PR #167](https://github.com/enqii/frame-scout/pull/167)
 - [x] **I59 – Back up `profiles.json` only when a fast-forward touches it** – done 2026-12-08, [PR #168](https://github.com/enqii/frame-scout/pull/168)
+- [x] **I60 – Raise the `filelock` pin to 4.3.3 (Dependabot alerts 1–9)** – done 2026-12-08, [PR #169](https://github.com/enqii/frame-scout/pull/169)
 
 ### Features (from [docs/IDEAS.md](IDEAS.md))
 
