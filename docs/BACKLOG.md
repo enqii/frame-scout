@@ -195,18 +195,17 @@ analysis from 2026-10-20 (state v1.1), extended by every pull request since. IDs
       dependency (hold point). Found on 2026-11-12 in a simplification review.
       Triage 2026-11-13: decided separately and later; the UI rebuild P32–P37 stays within
       Streamlit. **Question:** Streamlit or a local server with an HTML frontend.
-- [ ] `minor` **A58 – Parts of A52 that the second pass could not check:** open are the page change
-      of the results (12 generated photos fit on one page), the contents of "Clean up
-      storage" with entries (the scan listed eleven times "nothing to clean up"), person
-      crops, a long run, and the state line while a search runs at the widths of A54.
-      Checked without findings: marking (Match, No, take back, reload keeps the marks), the
-      dialog (Esc, M, N, S, Left; M and N move to the next undecided photo), "Find similar",
-      a profile with a reference image (the reference photo scores 1.000), the dark theme
-      (cards, marks, dialog, popover), the popover "Export and copy" at 420 px, copy and
-      export notices. Photo set: 12 generated images, not real photos; the narrow widths
-      were an iframe of that width in Chrome. Also open: the fixes of A53 and A54 in a
-      browser ([PR #158](https://github.com/enqii/frame-scout/pull/158) was not
-      browser-tested). Kind `docs`.
+- [ ] **A60 – A page change below the results grid leaves the view at the bottom:** after
+      "Next page", "Previous page" or "Go to the first undecided photo" below the grid, the
+      scroll position stays where it was, so the user sees the last cards of the new page and
+      has to scroll up through all 48 to reach its first one (at 420 px width about
+      25,000 px). The page box above the grid does not have the problem. Found in the browser
+      check of A58.
+- [ ] **A61 – "takes up to under 2 min" in the search summary:** with all photos analyzed, the
+      line before a search reads "… writes the galleries, which takes up to under 2 min at
+      the speed of earlier searches": the short duration "under 2 min"
+      (`framescout_core/estimate.py`, `duration_text`) follows "up to". Found in the browser
+      check of A58.
 
 ### Installation / project
 

@@ -20,9 +20,9 @@ done are in [docs/ROADMAP-DONE.md](ROADMAP-DONE.md).
       detection results is a hold point) – deferred 2026-11-02 by user: needs home PC hardware
 
 ### P55 – Browser check of the interface (added 2026-11-17)
-- [ ] Check the open parts of A52, A53 and A54 in a real browser: page change of the
+- [x] Check the open parts of A52, A53 and A54 in a real browser: page change of the
       results, "Clean up storage" with entries, person crops, a long run, the state line at
-      narrow widths (A58; kind `docs`)
+      narrow widths (A58; kind `docs`) (done 2026-12-08; findings A60, A61)
 
 ### P56 – Simplify without losing a feature (added 2026-11-17)
 - [ ] Remove the leftovers in `cleanup.py`, the quick search and `run_status.py`: no
