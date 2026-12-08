@@ -205,7 +205,6 @@ class _Probe:
             self.answer = False
 
 
-
 def _reachable_roots(roots, timeout=ROOT_TIMEOUT):
     """Return {root: reachable now} for the drive or share roots, probed in parallel.
 

@@ -775,9 +775,8 @@ def search(args, parser, roots, dropped, output, status, warnings):
     target = output / QUICK_DIR if quick else output
     thumbs = target / 'thumbnails'; thumbs.mkdir(parents=True, exist_ok=True)
     # thumbnail folder of older versions: thumbnails are copied from it instead of being
-    # rendered again; it is never written (old galleries link it), and the cleanup removes
-    # its files once no gallery links them. A quick search copies those of the profile
-    # galleries
+    # rendered again; it is never written (old galleries link it), and the cleanup leaves it
+    # alone. A quick search copies those of the profile galleries
     legacy_thumbs = output / ('thumbnails' if quick else 'vorschaubilder')
 
     def log(message):
