@@ -593,8 +593,9 @@ Person detection helps with people in group photos; turn it off for other motifs
 FrameScout has no uninstaller: what the installer and the app create lies in the
 FrameScout folder (apart from the few files listed below), so deleting that folder removes
 FrameScout. Close FrameScout first (the window of `Start-FrameScout.bat`, or Ctrl+C for
-`Start-FrameScout.sh`; wait for a running search to end or stop it), and any program started
-from `.venv`, because Windows does not delete files that a program holds open.
+`Start-FrameScout.sh`; wait for a running search to end or stop it), a browser that the start
+script opened (it may keep its temporary files in `.tmp`), and any program started from
+`.venv`, because Windows does not delete files that a program holds open.
 
 - **In the folder, deleted with it:** the program files, the private Python (`.python`), the
   environment (`.venv`), model weights and the pip cache (`.cache`), temporary files (`.tmp`)
