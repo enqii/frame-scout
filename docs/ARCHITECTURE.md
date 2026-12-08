@@ -324,11 +324,14 @@ seconds. Additive fields keep `STATUS_FORMAT` 1 and older apps ignore them: `ana
 from the session's process handle, so a reload, another tab or another session shows the run and
 can stop it. `start_run` takes the lock, truncates `run.log`, spawns the engine, writes the
 `starting` status with the child's pid and releases the lock to the engine; a start while the
-lock is held or a `starting` status names a live engine (`engine_alive`: `psutil` command line;
-another engine that later got the pid of a killed one counts as its run, a known limit) is refused. On Windows the venv's `python.exe` is a launcher:
+lock is held or a `starting` status names a live engine (`engine_alive`: `psutil` command line)
+is refused. On Windows the venv's `python.exe` is a launcher:
 `Popen.pid` is the launcher, the pid in the status file the engine. Stop (`stop_run`) terminates
 both process trees, kills what is left after five seconds, waits for the lock and marks the status
-`interrupted`. The cleanup holds the same lock (`clean_up`, `check_cache`), so it is refused
+`interrupted`. Known limit: if a killed run left a status that is not final and its pid later
+belongs to another FrameScout engine (another `--output`, checkout or an evaluation run), that
+engine counts as this folder's run: Start and the cleanup are refused while it runs, and Stop
+terminates it. The cleanup holds the same lock (`clean_up`, `check_cache`), so it is refused
 during a search and the app shows "The storage is being cleaned up" meanwhile (A23).
 
 ## Storage cleanup
