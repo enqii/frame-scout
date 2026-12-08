@@ -35,14 +35,18 @@ call the app production-ready.
 - Stop, reload and a second browser tab during a search (A4/A5), once by hand.
 - The app with Streamlit `AppTest` (settings, profile forms, marks, cleanup, quick search,
   find similar) and in headless Edge (settings widgets, gallery, mark colors A49).
+- The app on Linux (WSL2, CPU) in headless Chrome on Windows (A58; generated photos, many of them
+  variants of two sample photos with people): page changes of the results, person crops with "Find
+  similar" (real CLIP vectors), "Clean up storage" with entries in every category and their
+  deletion, a search of 6,150 photos (about 5 min, 0 errors) with reload, second tab and time
+  estimate, the header at 420–1280 px (emulated widths) and the tooltips of the results toolbar.
 
 **Not runtime-tested**
 - A fresh `Install-FrameScout.bat` with PyTorch on it, `cuda`/`cu126` installs, other or several
   GPUs, other Python versions, macOS, a second machine; on Linux CUDA and the uninstall (F48;
   one full CPU search through the app ran in WSL2 on 2026-11-16: 4997 photos, no errors).
 - The first download of a model into an empty cache and the fallback after an incomplete cache
-  (E38); the time estimate (F12) of a live search; "Find similar" (F11) with real CLIP vectors
-  and in a real browser; an export stopped during its writes; closing the
+  (E38); an export stopped during its writes; closing the
   `Start-FrameScout.bat` window during a search; the unbound-photo check with a real
   disconnected drive or unmounted share (I44); HEIC from a real phone; RAW files without a usable preview.
 - The search quality of the three optional models (none is evaluated beyond the first AP@40
