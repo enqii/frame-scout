@@ -2,8 +2,8 @@
 
 The .bat files, the app (engine_cache_env) and a manual engine run (default_cache_env in
 its main()) set the cache variables a user did not set, so nothing lands in the user
-profile and deleting the project folder removes them; a variable the user set wins. The
-evaluation tool sets all of them to its --cache-dir.
+profile and deleting the project folder removes the caches too; a variable the user set
+wins. The evaluation tool sets all of them to its --cache-dir.
 """
 import os
 from pathlib import Path
