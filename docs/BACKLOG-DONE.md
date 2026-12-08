@@ -213,3 +213,4 @@ have their own IDs in `docs/BACKLOG.md`. The roadmap lines of finished work are 
 - [x] **F9 – A CSV export that Excel opens in columns in every locale** – done 2026-11-17, [PR #159](https://github.com/enqii/frame-scout/pull/159)
 - [x] **F53 – Score distribution per profile** – done 2026-11-17, [PR #160](https://github.com/enqii/frame-scout/pull/160)
 - [x] **I19 – The uninstall script never deletes user data** – closed 2026-11-17 in the triage: superseded by I57 (the own uninstaller is removed; uninstalling means deleting the folder)
+- [x] **A58 – Parts of A52 that the second pass could not check** – done 2026-12-08, [PR #165](https://github.com/enqii/frame-scout/pull/165); findings A60, A61
