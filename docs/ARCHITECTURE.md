@@ -210,8 +210,9 @@ restores the previous content. A stop or failure while writing leaves the previo
 (E45).
 
 **Auto cleanup:** after publishing, still under the run lock, `auto_cleanup` removes stale
-temporary files (random 8-char suffix, at least `STALE_TEMP_AGE` = 60 s old by the results
-folder's file-system clock; the list is `cleanup._TEMP_FILE`) and thumbnails that neither
+temporary files (random 8-char suffix, at least `STALE_TEMP_AGE` = 60 s old by this PC's clock;
+the list is `cleanup._TEMP_FILE`; a share whose clock runs behind can make a file being written
+look stale, a known limit) and thumbnails that neither
 `results.json` nor any HTML in the output folder links (nothing is removed if one of them cannot
 be read). A failure is logged and never fails the run. `results/quick/` has its own cleanup after
 a quick search and is not touched by the cleanup of `results/`.
@@ -290,7 +291,7 @@ engine never writes it and the cleanup never deletes it (`NEVER_DELETED`). Write
 `marks.json.lock` and replace atomically; every write first copies the previous valid content to
 `marks.json.bak` (F1, one generation). `restore_marks` keeps a damaged file as
 `marks.json.broken-<date>` and restores the backup, only on the user's click. Marks of unbound
-photos or of deleted profiles are removed only by the cleanup categories the user ticks.
+photos are removed only by the cleanup category the user ticks.
 `require_profile` refuses a mark or copy-folder save for a name that is no longer in
 `profiles.json` (A33); rename and deletion of a profile move or delete its marks and copy folder
 under the same locks after `profiles.json` was saved (A22). Copying (`copy_photos`) is flat,
@@ -323,8 +324,8 @@ seconds. Additive fields keep `STATUS_FORMAT` 1 and older apps ignore them: `ana
 from the session's process handle, so a reload, another tab or another session shows the run and
 can stop it. `start_run` takes the lock, truncates `run.log`, spawns the engine, writes the
 `starting` status with the child's pid and releases the lock to the engine; a start while the
-lock is held or a `starting` status names a live engine (`engine_alive`: `psutil` command line
-and process creation time) is refused. On Windows the venv's `python.exe` is a launcher:
+lock is held or a `starting` status names a live engine (`engine_alive`: `psutil` command line;
+another engine that later got the pid of a killed one counts as its run, a known limit) is refused. On Windows the venv's `python.exe` is a launcher:
 `Popen.pid` is the launcher, the pid in the status file the engine. Stop (`stop_run`) terminates
 both process trees, kills what is left after five seconds, waits for the lock and marks the status
 `interrupted`. The cleanup holds the same lock (`clean_up`, `check_cache`), so it is refused
@@ -341,7 +342,8 @@ cache rows, marks, references and galleries. All deletes are permanent. Rules to
 - Categories (`CLEANUP_CATEGORIES`): temporary thumbnails, orphaned galleries (identified by
   `GALLERY_MARKER`; other HTML stays), unlinked thumbnails, cache rows of old settings, other
   settings and other models, references no profile uses, and the opt-in ones (default off):
-  cache rows and marks of unbound photos, marks of deleted profiles, damaged files set aside.
+  cache rows and marks of unbound photos, damaged files set aside. The legacy thumbnail folder
+  `results/vorschaubilder/` is in no category.
   `results/quick/` and `results/exports/` are in no category.
 - "Unbound" means the photo no longer exists at its path, anywhere. The existence check
   (`cleanup._PathCheck`, simple rule since I44) probes each drive or share root once in a thread
@@ -357,8 +359,8 @@ cache rows, marks, references and galleries. All deletes are permanent. Rules to
 - Categories that need an unreadable file (`results.json`, `profiles.json`, `marks.json`, the
   cache) are not offered with the reason. `_remove_file` refuses every `NEVER_DELETED` name.
   Each step ends on its own error and goes to the summary's `skipped`.
-- The app's own temporary files in the project folder are removed once per start
-  (`project_temp_cleanup`, E44).
+- Temporary files a killed app leaves in the project folder (`profiles.json.<random>.tmp`,
+  `settings.json.<random>.tmp`) are not removed (known limit).
 
 ## Install, start, uninstall
 

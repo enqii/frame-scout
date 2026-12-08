@@ -279,8 +279,8 @@ analysis from 2026-10-20 (state v1.1), extended by every pull request since. IDs
       Triage 2026-11-15: stays open; better together with the release v1.1.0. **Question:** per name, migrate or keep.
       Triage 2026-11-17: stays open; reviewed together with the feature list of F56.
       Decided 2026-11-17: all five names are migrated once and removed (roadmap P59); the
-      `!` commit and the `BREAKING CHANGE:` footer mark the break. The legacy `vorschaubilder/`
-      galleries inside `cleanup.py` are removed by P56 (F57 C) or P59, whichever runs first.
+      `!` commit and the `BREAKING CHANGE:` footer mark the break. The cleanup no longer looks
+      at `vorschaubilder/` (P56, PR #166): the migration moves or deletes that folder itself.
 - [ ] `parked` **I46 – One place for dependencies: `pyproject.toml` with a lock file (simplification):**
       versions live in `requirements/requirements.txt`, `requirements-dev.txt`,
       `constraints.txt`, as constants in `framescout_core/torch_build.py` and
@@ -512,6 +512,7 @@ analysis from 2026-10-20 (state v1.1), extended by every pull request since. IDs
       `cleanup.py`, `marks.py`, `estimate.py`, `quick.py`, `run_status.py`, their tests, docs.
       Risks: (A) and (B) change which photos are analyzed or counted. Decided 2026-11-17: (C), (E), (F) go in
       roadmap P56, (A) and (B) in P58 (both remove); (D) stays open as `decision` (product
-      decision: keep or shrink the time estimate). Size
+      decision: keep or shrink the time estimate). (C), (E), (F) done 2026-12-08 in
+      [PR #166](https://github.com/enqii/frame-scout/pull/166). Size
       M (all letters: about 550 lines of code and 1,000–1,200 of tests less). Idea of
       2026-11-17.

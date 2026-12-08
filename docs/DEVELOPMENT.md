@@ -36,7 +36,8 @@ After `Install-FrameScout.bat`:
 ```
 
 `--like` excludes `--profiles`, `--character`, `--quick-query` and `--scores-file`; `--like-part`
-(default `Full image`) needs `--like`. A photo not analyzed with the current settings exits with code 2.
+(default `Full image`) needs `--like`, whose path must name the photo as the scan does (the cache
+keys photos by that path; the app passes it). A photo not analyzed with the current settings exits with code 2.
 
 `--analyze-only` (F18) analyzes the photos like the analysis of a search and returns 0 before scoring
 and export, so `results.json`, galleries, thumbnails and the quick folder stay as they are. It refuses
