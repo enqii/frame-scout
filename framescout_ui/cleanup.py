@@ -18,8 +18,7 @@ CLEANUP_LABELS = {
                   'FrameScout HTML galleries in the results folder that belong neither to a current search profile '
                   'nor to the last search, with the thumbnails only they show.'),
     'thumbnails': ('Thumbnails no gallery shows',
-                   'Thumbnails that neither the last search nor any HTML gallery in the results folder shows, '
-                   'also in the old "vorschaubilder" folder.'),
+                   'Thumbnails that neither the last search nor any HTML gallery in the results folder shows.'),
     'cache_missing': ('Cache entries of unbound photos',
                       'Analyses of photos that no longer exist at their path: deleted, renamed or moved, in any '
                       'folder searched so far (a renamed or moved photo is analyzed again as a new photo). Photos '
@@ -33,12 +32,6 @@ CLEANUP_LABELS = {
                       'marks.json, never the file or other marks. Photos on a drive or network share that is not '
                       'reachable now and photos of a folder that is missing or empty (also a renamed, deleted or '
                       'emptied one) are not checked.'),
-    'marks_profiles': ('Marks of deleted profiles',
-                       'Your match/no-match marks saved under a name that is none of your search profiles now, e.g. '
-                       'of a profile deleted before FrameScout deleted the marks together with their profile. A new '
-                       'profile of that name would get them. Deleting removes only these marks from marks.json, '
-                       'never the file or other marks; the marks of a profile of that name created since the scan '
-                       'are kept.'),
     'cache_old': ('Cache entries of older versions or unknown settings',
                   'Analyses made by an earlier FrameScout version, which are never used again, or with settings '
                   'only the command line offers (e.g. another --yolo-model), which are analyzed again when such a '

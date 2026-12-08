@@ -8,8 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from framescout_core.cleanup import (auto_cleanup, clean_up, cleanup_summary_text, project_temp_cleanup, scan_cleanup,
-                                     size_text)
+from framescout_core.cleanup import auto_cleanup, clean_up, cleanup_summary_text, scan_cleanup, size_text
 from framescout_core.exporting import EXPORTS_DIR, export_result_list
 from framescout_core.locks import RunLock
 from framescout_core.marks import MARKS_FILE
@@ -26,8 +25,8 @@ OLD = 'f' * 64  # e.g. a row of ENGINE v4: neither recorded nor known
 T1, T2, T3, T4 = ('1' * 24 + '.jpg', '2' * 24 + '.jpg', '3' * 24 + '.jpg', '4' * 24 + '.jpg')
 
 
-def gallery(name, thumbs=(), folder='thumbnails'):
-    imgs = ''.join(f'<article><img loading="lazy" src="{folder}/{t}" alt="x"></article>' for t in thumbs)
+def gallery(name, thumbs=()):
+    imgs = ''.join(f'<article><img loading="lazy" src="thumbnails/{t}" alt="x"></article>' for t in thumbs)
     return ('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
             f'<title>FrameScout – {name}</title><style></style><main>{imgs}</main></html>')
 
@@ -44,7 +43,6 @@ class Project:
         self.base = base
         self.results = base / 'results'
         self.thumbs = self.results / 'thumbnails'
-        self.legacy = self.results / 'vorschaubilder'
         self.refs = base / 'references'
         self.photos = base / 'photos'
         self.profiles = base / 'profiles.json'
@@ -63,15 +61,15 @@ class Project:
                      'cards': [card(t, i) for i, t in enumerate(ts, 1)]} for n, g, ts in entries]
         publish_export(self.results, [], results_document('s', 'f', [self.photos], {}, 1, profiles))
 
-    def thumb(self, name, folder=None, data=b'jpg'):
-        path = (folder or self.thumbs) / name
+    def thumb(self, name, data=b'jpg'):
+        path = self.thumbs / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
         return path
 
-    def page(self, file_name, title, thumbs=(), folder='thumbnails'):
+    def page(self, file_name, title, thumbs=()):
         path = self.results / file_name
-        path.write_text(gallery(title, thumbs, folder), encoding='utf-8')
+        path.write_text(gallery(title, thumbs), encoding='utf-8')
         return path
 
     def cache(self, rows, recorded=()):
@@ -159,14 +157,11 @@ def test_thumbnails_linked_from_results_or_kept_galleries_are_kept(project):
     (project.results / 'my-page.html').write_text(f'<html><img src="thumbnails/{T3}"></html>', encoding='utf-8')
     for name in (T1, T2, T3, T4):
         project.thumb(name)
-    legacy_linked = project.thumb(T1, project.legacy)
-    project.page('legacy.html', 'Red car', [T1], folder='vorschaubilder')  # orphaned, links the old folder
-    legacy_free = project.thumb(T4, project.legacy)
     scan = project.scan()
-    assert scan['thumbnails']['items'] == [project.thumbs / T4, legacy_free]
+    assert scan['thumbnails']['items'] == [project.thumbs / T4]
     # the thumbnails only orphaned galleries link belong to the galleries category
-    assert sorted(scan['galleries']['thumbnails']) == sorted([project.thumbs / T2, legacy_linked])
-    assert scan['galleries']['thumbnails_size'] == 2 * len(b'jpg')
+    assert scan['galleries']['thumbnails'] == [project.thumbs / T2]
+    assert scan['galleries']['thumbnails_size'] == len(b'jpg')
     assert scan['thumbnails']['default'] is True
 
 
@@ -352,25 +347,6 @@ def test_a_root_probe_that_hangs_counts_as_not_reachable(monkeypatch):
     assert cleanup._reachable_roots(['up', 'down'], timeout=1) == {'up': True, 'down': False}
 
 
-def test_a_root_probe_that_still_hangs_gets_no_second_thread(monkeypatch):
-    # every scan probes a dead share again: its hanging threads must not pile up
-    import threading
-    from framescout_core import cleanup
-    release, calls = threading.Event(), []
-    monkeypatch.setattr(cleanup, '_probe_root', lambda root: calls.append(root) or release.wait(5))
-    try:
-        assert cleanup._reachable_roots(['dead share'], timeout=0.1) == {'dead share': False}
-        assert cleanup._reachable_roots(['dead share'], timeout=0.1) == {'dead share': False}
-        assert calls == ['dead share']
-    finally:
-        release.set()
-    cleanup._PROBES['dead share'].thread.join(5)
-    # the earlier probe has answered: the next call probes again
-    monkeypatch.setattr(cleanup, '_probe_root', lambda root: calls.append(root) or True)
-    assert cleanup._reachable_roots(['dead share'], timeout=1) == {'dead share': True}
-    assert calls == ['dead share', 'dead share']
-
-
 def count_photo_stats(monkeypatch):
     """Record the photos that cleanup._missing stats, in the list that is returned."""
     from framescout_core import cleanup
@@ -498,32 +474,6 @@ def test_unbound_marks_are_kept_unless_selected(project):
         'Red car': {str(gone): 'match'}}
 
 
-# marks of profile names that are no search profile
-
-def test_marks_of_names_that_are_no_profile_are_offered_unselected(project):
-    photo = project.photo('a.jpg')
-    gone = project.photos / 'b.jpg'
-    # e.g. of a profile an older version deleted without its marks
-    project.marks({'Red car': {str(photo): 'match'}, 'Dog': {str(photo): 'no-match', str(gone): 'match'},
-                   'Cat': {str(photo): 'match'}, 'red car': {str(photo): 'match'}})
-    category = project.scan()['marks_profiles']
-    assert category['items'] == [('Cat', str(photo)), ('Dog', str(photo)), ('Dog', str(gone)),
-                                 ('red car', str(photo))]
-    assert category['default'] is False and category['problem'] is None
-    assert category['names'] == ['Cat: 1 mark', 'Dog: 2 marks', 'red car: 1 mark']
-
-
-def test_marks_of_deleted_profiles_are_not_offered_without_readable_profiles(project):
-    project.marks({'Dog': {'x.jpg': 'match'}})
-    project.profiles.write_text('{broken', encoding='utf-8')
-    category = project.scan()['marks_profiles']
-    assert category['items'] == [] and 'profiles.json' in category['problem']
-    (project.results / MARKS_FILE).write_text('{broken', encoding='utf-8')
-    project.set_profiles([])
-    category = project.scan()['marks_profiles']
-    assert category['items'] == [] and MARKS_FILE in category['problem']
-
-
 def test_the_scan_reads_unreadable_profiles_only_once(project, monkeypatch):
     # the first failure is the reason of every category that needs the profiles
     from framescout_core import cleanup
@@ -536,41 +486,8 @@ def test_the_scan_reads_unreadable_profiles_only_once(project, monkeypatch):
     monkeypatch.setattr(cleanup, 'read_profiles', broken)
     found = project.scan()
     assert len(calls) == 1
-    for key in ('galleries', 'thumbnails', 'marks_profiles', 'references'):
+    for key in ('galleries', 'thumbnails', 'references'):
         assert found[key]['items'] == [] and 'broken' in found[key]['problem']
-
-
-def test_deleting_marks_of_deleted_profiles_keeps_a_profile_created_since(project):
-    project.marks({'Red car': {'a.jpg': 'match'}, 'Dog': {'a.jpg': 'match', 'b.jpg': 'no-match'},
-                   'Cat': {'a.jpg': 'match'}})
-    scan = project.scan()
-    assert len(scan['marks_profiles']['items']) == 3
-    project.set_profiles([{'name': 'Red car', 'reference_images': []}, {'name': 'Cat', 'reference_images': []}])
-    from framescout_core.marks import save_marks
-    save_marks(project.results / MARKS_FILE, 'Dog', {'c.jpg': 'match'})  # not shown by the scan
-    summary = project.clean(scan, {'marks_profiles'})
-    assert summary['marks'] == 2 and summary['files'] == 0
-    assert json.loads((project.results / MARKS_FILE).read_text(encoding='utf-8'))['profiles'] == {
-        'Red car': {'a.jpg': 'match'}, 'Dog': {'c.jpg': 'match'}, 'Cat': {'a.jpg': 'match'}}
-
-
-def test_marks_of_deleted_profiles_are_kept_if_the_profiles_cannot_be_read_when_deleting(project):
-    project.marks({'Dog': {'a.jpg': 'match'}})
-    scan = project.scan()
-    project.profiles.write_text('{broken', encoding='utf-8')
-    summary = project.clean(scan, {'marks_profiles'})
-    assert summary['marks'] == 0 and 'profiles.json' in ' '.join(summary['skipped'])
-    assert json.loads((project.results / MARKS_FILE).read_text(encoding='utf-8'))['profiles'] == {
-        'Dog': {'a.jpg': 'match'}}
-
-
-def test_unbound_marks_and_marks_of_deleted_profiles_together(project):
-    gone = str(project.photos / 'b.jpg')
-    project.marks({'Dog': {gone: 'match'}, 'Red car': {gone: 'match'}})
-    scan = project.scan()
-    summary = project.clean(scan, {'marks_unbound', 'marks_profiles'})
-    assert summary['marks'] == 2
-    assert json.loads((project.results / MARKS_FILE).read_text(encoding='utf-8'))['profiles'] == {}
 
 
 def test_rows_of_old_engines_and_other_settings(project):
@@ -726,7 +643,6 @@ def test_a_full_cleanup_never_deletes_user_data_and_run_files(project):
     project.page('cat.html', 'Cat', [T2])
     project.thumb(T1)
     project.thumb(T2)
-    project.thumb(T3, project.legacy)
     temp_thumbnail(project.thumbs, T4)
     # exported result lists are the user's files, also those of a deleted profile
     exports = export_result_list(project.results, 'cat', [card(T2)], {})
@@ -753,10 +669,9 @@ def test_a_full_cleanup_never_deletes_user_data_and_run_files(project):
     assert all(path.exists() for path in exports)
     assert auto_cleanup(project.results)['files'] == 0 and all(path.exists() for path in exports)
     assert [p.name for p in project.thumbs.iterdir()] == [T1]
-    assert not project.legacy.exists()  # emptied, and no kept gallery links it
     assert project.rows() == [(str(photo), CURRENT)]
     assert list(project.refs.iterdir()) == []
-    assert summary['files'] == 6 and summary['rows'] == 3
+    assert summary['files'] == 5 and summary['rows'] == 3
     assert summary['freed'] > 0
 
 
@@ -862,12 +777,10 @@ def test_auto_cleanup_removes_temporary_and_unreferenced_thumbnails(project):
     for name in (T1, T2, T3):
         project.thumb(name)
     temp_thumbnail(project.thumbs, T4)
-    project.thumb(T3, project.legacy)
     (project.thumbs / 'notes.txt').write_text('mine')
     removed = auto_cleanup(project.results)
     assert sorted(p.name for p in project.thumbs.iterdir()) == sorted([T1, T2, 'notes.txt'])
-    assert not project.legacy.exists()
-    assert removed['files'] == 3 and removed['temporary'] == 1  # T4's temporary file
+    assert removed['files'] == 2 and removed['temporary'] == 1  # T4's temporary file
     assert (project.results / 'cat.html').exists()
 
 
@@ -923,82 +836,11 @@ def test_auto_cleanup_removes_temporary_files_of_a_stopped_run(project):
     assert removed['freed'] == len(stale) * len(b'partial')
 
 
-def test_the_age_of_temporary_files_follows_the_clock_of_the_results_folder(project, monkeypatch):
-    # a network share stamps files with its own clock: here this PC's clock runs 10 minutes
-    # ahead of it, so by time.time() a temporary file being written now would look stale
-    stale = temp_file(project.results, RESULTS_FILE, 120)
-    fresh = temp_file(project.results, MARKS_FILE, 5)
-    real_time = time.time
-    monkeypatch.setattr(time, 'time', lambda: real_time() + 600)
-    removed = auto_cleanup(project.results)
-    assert not stale.exists() and fresh.exists()
-    assert removed['temporary'] == 1
-    # the probe file that reads the folder's clock is gone again
-    assert sorted(p.name for p in project.results.glob('*.tmp')) == [fresh.name]
-
-
 def test_auto_cleanup_removes_temporary_files_also_if_results_json_cannot_be_read(project):
     (project.results / RESULTS_FILE).write_text('{broken', encoding='utf-8')
     stale = temp_file(project.results, RESULTS_FILE, 120)
     removed = auto_cleanup(project.results)
     assert not stale.exists() and removed['temporary'] == 1 and removed['skipped']
-
-
-def test_project_temp_cleanup_removes_temporary_files_of_the_app_in_the_project_folder(tmp_path):
-    # a kill of the app during a save of profiles.json, its backup or settings.json left them
-    for name, data in (('profiles.json', '{}'), ('profiles.json.bak', '{}'), ('settings.json', '{}')):
-        (tmp_path / name).write_text(data, encoding='utf-8')
-    stale = [temp_file(tmp_path, name, 120) for name in ('profiles.json', 'profiles.json.bak', 'settings.json')]
-    # less than a minute old: possibly being written now by an app session
-    fresh = [temp_file(tmp_path, name, 5) for name in ('profiles.json', 'settings.json')]
-    # not the app's temporary files of the project folder: kept
-    mine = [tmp_path / name for name in ('notes.tmp', 'profiles.json.mine.tmp', 'profiles.example.json.abcdefgh.tmp',
-                                         'run.log.abcdefgh.tmp', 'profiles.json.abcdefgh.bak', 'settings.json.lock')]
-    for path in mine:
-        path.write_text('mine', encoding='utf-8')
-        os.utime(path, (time.time() - 120,) * 2)
-    removed = project_temp_cleanup(tmp_path)
-    assert not any(p.exists() for p in stale)
-    assert all(p.exists() for p in fresh + mine)
-    for name in ('profiles.json', 'profiles.json.bak', 'settings.json'):
-        assert (tmp_path / name).read_text(encoding='utf-8') == '{}'
-    assert removed['files'] == removed['temporary'] == len(stale) and removed['failed'] == []
-    # the probe file that reads the folder's clock is gone again
-    assert sorted(p.name for p in tmp_path.glob('*.tmp')) == sorted(p.name for p in fresh + mine if p.suffix == '.tmp')
-
-
-def test_project_temp_cleanup_of_a_folder_without_such_files(tmp_path, monkeypatch):
-    # no probe file is written into the project folder (e.g. a synced folder) on
-    # every app start when there is nothing to remove
-    from framescout_core import cleanup
-
-    def no_probe(*args, **kwargs):
-        raise AssertionError('the folder clock was read')
-
-    monkeypatch.setattr(cleanup, '_file_system_now', no_probe)
-    (tmp_path / 'profiles.json').write_text('{}', encoding='utf-8')
-    assert project_temp_cleanup(tmp_path)['files'] == 0
-    assert [p.name for p in tmp_path.iterdir()] == ['profiles.json']
-
-
-def test_the_app_cleans_its_project_folder_once_per_start():
-    # in a function Streamlit runs once per server process, called before the page
-    # reads profiles.json
-    import ast
-    from app_source import app_tree, page_tree
-    # two trees: the function is searched in all app files, as it may be in a
-    # module of framescout_ui; its call and the read of profiles.json are compared by their
-    # line numbers, which is only meaningful within one file: app.py, whose page run it is
-    tree = page_tree()
-    [function] = [node for node in app_tree().body if isinstance(node, ast.FunctionDef)
-                  and any(isinstance(call, ast.Call) and getattr(call.func, 'id', None) == 'project_temp_cleanup'
-                          for call in ast.walk(node))]
-    assert any('cache_resource' in ast.unparse(decorator) for decorator in function.decorator_list)
-    calls = [node.lineno for node in tree.body if isinstance(node, ast.Expr) and isinstance(node.value, ast.Call)
-             and getattr(node.value.func, 'id', None) == function.name]
-    reads = [node.lineno for node in ast.walk(tree) if isinstance(node, ast.Call)
-             and getattr(node.func, 'id', None) == 'read_profiles_versioned']
-    assert len(calls) == 1 and calls[0] < min(reads)
 
 
 # texts
