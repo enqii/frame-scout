@@ -29,9 +29,9 @@ from framescout_core.locks import RunLock
 from framescout_core.models import DEFAULT_MODEL, MODELS, MODEL_KEYS, model_problem
 from framescout_core.names import profile_slugs
 from framescout_core.paths import EXAMPLE_PROFILES_FILE
-from framescout_core.photos import (RawFallback, TruncatedImageError, distinct_folders, folder_labels,
-                                    missing_folders_message, output_folder_problem, photo_name, scan_folders,
-                                    skipped_lines, supported_extensions)
+from framescout_core.photos import (RawFallback, distinct_folders, folder_labels, missing_folders_message,
+                                    output_folder_problem, photo_name, scan_folders, skipped_lines,
+                                    supported_extensions)
 from framescout_core.pipeline import Lazy, draft_size, group_batches, prefetch, progress_due, progress_line, store_group
 from framescout_core.priority import lower_priority, torch_threads
 from framescout_core.profiles import load_profiles, query_labels
@@ -506,10 +506,8 @@ def search(args, parser, roots, dropped, output, status, warnings):
         long before), so the stored modification time and size belong to the analyzed content.
         """
         stat = path.stat()
-        # a JPEG next to a RAW file of its shot that is merely truncated fails, so that the
-        # RAW file is analyzed instead
-        crops = crops_for(open_image(path, min_size, complete=raw_fallback.strict(path)), detector, detect_options,
-                          detect_lock, cpu_threads if args.low_priority else None)
+        crops = crops_for(open_image(path, min_size), detector, detect_options, detect_lock,
+                          cpu_threads if args.low_priority else None)
         return stat, [label for label, _ in crops], torch.stack([preprocess(im) for _, im in crops])
 
     fresh = reused = errors = done = 0
@@ -569,7 +567,7 @@ def search(args, parser, roots, dropped, output, status, warnings):
         analyzed.
         """
         print(f'ERROR {path}: {exc}', flush=True)
-        if not raw_fallback.defer(path, truncated=isinstance(exc, TruncatedImageError)):
+        if not raw_fallback.defer(path):
             finished(failed=1)
 
     def to_analyze(candidates):
@@ -655,16 +653,6 @@ def search(args, parser, roots, dropped, output, status, warnings):
                 for partner, raw in chosen.items():
                     if analyzed(raw):
                         raw_fallback.use(partner, raw)
-                # a truncated JPEG whose RAW file failed too is analyzed as far as its data goes,
-                # as any truncated photo is; it counts for the shot. One that waited for the RAW
-                # file another partner of its shot got stays a failure if that was analyzed
-                retry, lost = raw_fallback.retry()
-                for _ in lost:
-                    finished(failed=1)
-                for partner in retry:
-                    print(f'The RAW file of {partner} could not be analyzed either; analyzing the readable part of the '
-                          'photo instead.', flush=True)
-                analyze(to_analyze(retry))
                 if not detector.created:
                     # no photo needed an analysis, e.g. all came from the cache; an analysis
                     # without a search ranks nothing either, and says "all analyzed" only if no
