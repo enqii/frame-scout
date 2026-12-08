@@ -406,7 +406,8 @@ cache rows, marks, references and galleries. All deletes are permanent. Rules to
   scripts and the app write into that folder (`.python`, `.venv`, `.cache`, `.tmp`, the user's
   files) except for what the user guide lists as staying outside it: caches written without the
   scripts' cache variables, the folders of a user's own cache variables, Streamlit's
-  `~/.streamlit/credentials.toml` (I58), and the photo and copy folders.
+  `~/.streamlit/credentials.toml` (I58), and copy folders that lie outside it (photo folders
+  are only read).
 - **Linux** (F47): `Install-`, `Start-` and `Check-FrameScout.sh` (bash, LF
   endings by `.gitattributes`, mode 100755 in git) do what their `.bat` files do, with the same
   exit codes; `tests/test_linux_scripts.py` checks the shared lines and runs them on Linux.
