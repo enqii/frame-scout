@@ -24,9 +24,8 @@ from framescout_core.results import RESULTS_FILE
 from framescout_core.settings import AI_SETTINGS, engine_command
 from framescout_core.signature import CACHE_FILE
 from framescout_ui.cleanup import cleanup_signature, show_cache_check, show_cleanup
-from framescout_ui.common import (BASE, EXAMPLE_PROFILES, PROFILES, QUICK_JSON, RESULTS, clean_project_folder,
-                                  decoders, file_key, keep_value, open_results_folder, plain, restore_value,
-                                  supported)
+from framescout_ui.common import (BASE, EXAMPLE_PROFILES, PROFILES, QUICK_JSON, RESULTS, decoders, file_key,
+                                  keep_value, open_results_folder, plain, restore_value, supported)
 from framescout_ui.profiles import show_profiles
 from framescout_ui.results import load_results, show_results
 from framescout_ui.review import close_review
@@ -56,7 +55,6 @@ st.caption('Local AI search in large photo collections · your images stay on yo
 # instead of leaving it for a later run to start unexpectedly; handled under "Start search"
 find_similar_request = st.session_state.pop('find_similar', None)
 
-clean_project_folder()
 try:
     create_from_example(PROFILES, EXAMPLE_PROFILES)  # first start only; never overwrites
 except OSError as exc:  # e.g. a read-only project folder

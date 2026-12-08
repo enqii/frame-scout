@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from urllib.parse import quote
 
-from ._common import _backup_path, _path_key, _temp_path
+from ._common import _backup_path, _path_key
 from .locks import RunLock
 from .marks import MARKS_BACKUP, MARKS_FILE, read_marks, remove_marks
 from .names import EXT, profile_slugs
@@ -30,22 +30,19 @@ from .signature import CACHE_FILE, CACHE_SIDE_FILES, classify_signatures, engine
 # or moved photo counts as a new one; the old rows and marks stay until the cleanup offers
 # them as "unbound" (photo gone, its drive reachable and its folder there and not empty).
 THUMBNAILS_DIR = 'thumbnails'
-# a thumbnail folder name that is no longer written but still linked by existing galleries
-LEGACY_THUMBNAILS_DIR = 'vorschaubilder'
 # every gallery the engine has written (also v1.1) has this title
 GALLERY_MARKER = '<title>FrameScout – '
-CLEANUP_CATEGORIES = ('temp_thumbnails', 'galleries', 'thumbnails', 'cache_missing', 'marks_unbound', 'marks_profiles',
-                      'cache_old', 'cache_other', 'cache_models', 'references', 'broken_files')
+CLEANUP_CATEGORIES = ('temp_thumbnails', 'galleries', 'thumbnails', 'cache_missing', 'marks_unbound', 'cache_old',
+                      'cache_other', 'cache_models', 'references', 'broken_files')
 # the categories of cache rows (deleted by signature, except cache_missing: by path and signature)
 CACHE_CATEGORIES = ('cache_missing', 'cache_old', 'cache_other', 'cache_models')
 # selected when a scan is shown. Not selected: cache rows and marks of unbound photos (any
 # folder searched so far; a drive letter another disk got makes photos look unbound),
-# reference images, rows of other current settings, rows of other search models, marks of
-# names that are no profile (a profile of that name may come back) and the damaged files
-# set aside (the user may want to repair one)
+# reference images, rows of other current settings, rows of other search models and the
+# damaged files set aside (the user may want to repair one)
 CLEANUP_DEFAULTS = {'temp_thumbnails': True, 'galleries': True, 'thumbnails': True, 'cache_missing': False,
-                    'marks_unbound': False, 'marks_profiles': False, 'cache_old': True, 'cache_other': False,
-                    'cache_models': False, 'references': False, 'broken_files': False}
+                    'marks_unbound': False, 'cache_old': True, 'cache_other': False, 'cache_models': False,
+                    'references': False, 'broken_files': False}
 # seconds the reachability probe of the drive and share roots may take (all roots together); a
 # stat on a disconnected network share can hang much longer
 ROOT_TIMEOUT = 5.0
@@ -70,19 +67,13 @@ _TEMP_FILE = re.compile('(?:' + '|'.join(re.escape(name)
 # seconds after which such a temporary file counts as left over: the write of an app
 # session (marks.json, a stopped status) takes a fraction of a second
 STALE_TEMP_AGE = 60
-# the temporary files of the app's atomic writes into the project folder: of
-# profiles.json, its backup and settings.json (also the probe file _file_system_now creates
-# there); a kill of the app during a save leaves one
-_PROJECT_TEMP_FILE = re.compile('(?:' + '|'.join(re.escape(name) for name in ('profiles.json', 'profiles.json.bak',
-                                                                             SETTINGS_FILE))
-                                + r')\.[a-z0-9_]{8}\.tmp')
 # the damaged files FrameScout set aside: the copy of a damaged marks file restore_marks
 # keeps and a damaged cache set_cache_aside renamed, with its side files (_broken_names:
 # <name>.broken-<YYYYMMDD-HHMMSS>[-n]); never read again, offered by the cleanup
 _BROKEN_STAMP = r'\.broken-\d{8}-\d{6}(?:-\d+)?'
 _BROKEN_FILE = re.compile(re.escape(MARKS_FILE) + _BROKEN_STAMP + '|' + re.escape(CACHE_FILE) + _BROKEN_STAMP
                           + '(?:' + '|'.join(re.escape(suffix) for suffix in CACHE_SIDE_FILES) + ')?')
-_GALLERY_LINK = re.compile(r'\b(' + THUMBNAILS_DIR + '|' + LEGACY_THUMBNAILS_DIR + r')/([0-9a-f]{24}\.jpg)')
+_GALLERY_LINK = re.compile(r'\b' + THUMBNAILS_DIR + r'/([0-9a-f]{24}\.jpg)')
 
 
 def _category(key, items=(), size=0, problem=None, **more):
@@ -129,23 +120,18 @@ def _result_names(results):
 
 
 def _gallery_links(path):
-    """Return (text starts like a FrameScout gallery, {(folder, thumbnail name)} it links); ValueError if unreadable."""
+    """Return (text starts like a FrameScout gallery, {thumbnail name} it links); ValueError if unreadable."""
     try:
         text = path.read_text(encoding='utf-8', errors='replace')
     except OSError as exc:
         raise ValueError(f'{path.name} cannot be read ({exc})') from None
-    return GALLERY_MARKER in text[:4096], {match.groups() for match in _GALLERY_LINK.finditer(text)}
+    return GALLERY_MARKER in text[:4096], set(_GALLERY_LINK.findall(text))
 
 
 def _unlinked_thumbnails(results, links, listed):
-    """The thumbnails (both folders) that neither results.json (listed) nor links ({(folder, name)}) name."""
-    free = []
-    for folder in (THUMBNAILS_DIR, LEGACY_THUMBNAILS_DIR):
-        for path in _files(results / folder, _THUMBNAIL_NAME):
-            if (folder, path.name) in links or (folder == THUMBNAILS_DIR and path.name in listed):
-                continue
-            free.append(path)
-    return free
+    """The thumbnails that neither results.json (listed) nor links ({name}) name."""
+    return [path for path in _files(results / THUMBNAILS_DIR, _THUMBNAIL_NAME)
+            if path.name not in links and path.name not in listed]
 
 
 def _load_profile_file(profiles_file):
@@ -219,27 +205,15 @@ class _Probe:
             self.answer = False
 
 
-# the latest probe per root: a probe that still hangs is waited for again instead of starting
-# another thread, so the threads of a dead share do not pile up over the scans
-_PROBES = {}
-_PROBES_LOCK = threading.Lock()
-
 
 def _reachable_roots(roots, timeout=ROOT_TIMEOUT):
     """Return {root: reachable now} for the drive or share roots, probed in parallel.
 
     A stat on a disconnected network share can hang for a long time, so each probe runs in a
     daemon thread, and a root whose probe has not answered within timeout seconds (one
-    timeout for all roots) counts as not reachable; its thread ends on its own later. A root
-    whose earlier probe still runs gets no second thread: that probe is waited for again.
+    timeout for all roots) counts as not reachable; its thread ends on its own later.
     """
-    probes = {}
-    with _PROBES_LOCK:
-        for root in roots:
-            probe = _PROBES.get(root)
-            if probe is None or not probe.thread.is_alive():
-                probe = _PROBES[root] = _Probe(root)
-            probes[root] = probe
+    probes = {root: _Probe(root) for root in roots}
     deadline = time.monotonic() + timeout
     for probe in probes.values():
         probe.thread.join(max(0.0, deadline - time.monotonic()))
@@ -447,26 +421,6 @@ def _unbound_marks(entries, check, among=None):
     return category
 
 
-def _profile_marks(entries, profiles):
-    """The marks_profiles category: the marks of names that are no profile of profiles.
-
-    E.g. of a profile that was deleted without its marks: a new profile of that name would
-    get them. entries: _attempt(_read_marks_entries); profiles:
-    the current profile list, or a ValueError if it cannot be read (nothing is offered then).
-    Names are compared exactly, like require_profile.
-    """
-    for problem in (profiles, entries):
-        if isinstance(problem, ValueError):
-            return _category('marks_profiles', problem=f'Not offered: {problem}.')
-    names = {p.get('name') for p in profiles}
-    items = sorted(entry for entry in entries if entry[0] not in names)
-    counts = {}
-    for profile, _ in items:
-        counts[profile] = counts.get(profile, 0) + 1
-    return _category('marks_profiles', items,
-                     names=[f"{profile}: {count_text(count, 'mark', 'marks')}" for profile, count in counts.items()])
-
-
 def _referenced_files(profiles_file, profiles):
     """The _path_key of every reference image of profiles (of profiles_file) and of its .bak; ValueError if unknown."""
     profiles_file = Path(profiles_file)
@@ -521,8 +475,8 @@ def scan_cleanup(results, profiles_file, refs_root, current_signature, *, curren
     results, refs_root = Path(results), Path(refs_root)
     temps = _temp_thumbnails(results)
     found = {'temp_thumbnails': _category('temp_thumbnails', temps, sum(_file_size(p) for p in temps))}
-    # read once for galleries, references and the marks of deleted profiles; a failure is
-    # the reason all three are not offered, never read again
+    # read once for galleries and references; a failure is the reason both are not offered,
+    # never read again
     profiles = _attempt(lambda: _load_profile_file(profiles_file))
     try:
         if isinstance(profiles, ValueError):
@@ -537,8 +491,8 @@ def scan_cleanup(results, profiles_file, refs_root, current_signature, *, curren
         # whether an orphaned gallery links them
         orphan_links = _union(orphaned.values())
         candidates = _unlinked_thumbnails(results, _union(kept.values()), listed)
-        free = [p for p in candidates if (p.parent.name, p.name) not in orphan_links]
-        extra = [p for p in candidates if (p.parent.name, p.name) in orphan_links]
+        free = [p for p in candidates if p.name not in orphan_links]
+        extra = [p for p in candidates if p.name in orphan_links]
         found['galleries'] = _category('galleries', sorted(orphaned), sum(_file_size(p) for p in orphaned),
                                        thumbnails=extra, thumbnails_size=sum(_file_size(p) for p in extra))
         found['galleries']['names'] = [p.name for p in found['galleries']['items']]
@@ -551,7 +505,6 @@ def scan_cleanup(results, profiles_file, refs_root, current_signature, *, curren
                 {photo for _, photo in ([] if isinstance(entries, ValueError) else entries)}, progress)
     found.update(_cache_categories(cache, current_signature, current_model, check))
     found['marks_unbound'] = _unbound_marks(entries, check)
-    found['marks_profiles'] = _profile_marks(entries, profiles)
     try:
         if isinstance(profiles, ValueError):
             raise profiles
@@ -609,8 +562,6 @@ def _delete_unlinked(results, links, listed, allowed, summary):
         for path in _unlinked_thumbnails(results, links, listed):
             if path in allowed:
                 _remove_file(path, summary)
-    # the old folder goes once nothing in it is linked any more
-    _remove_empty_folders(results / LEGACY_THUMBNAILS_DIR, results)
 
 
 def _delete_rows(results, shown, selected, current, current_model, vacuum, summary):
@@ -675,19 +626,6 @@ def _delete_marks(results, shown, summary):
         return
     fresh = _unbound_marks(entries, _PathCheck(), {tuple(item) for item in shown['marks_unbound']['items']})
     summary['marks'] += remove_marks(results / MARKS_FILE, fresh['items'])
-
-
-def _delete_profile_marks(results, shown, profiles_file, summary):
-    """Remove the marks of names that are no profile the scan shown listed and that still are none now.
-
-    profiles_file is read again under the marks lock (remove_marks), so a profile of such a
-    name created since the scan keeps its marks; only these entries leave marks.json.
-    """
-    entries = [tuple(item) for item in shown['marks_profiles']['items']]
-    try:
-        summary['marks'] += remove_marks(results / MARKS_FILE, entries, unless_profile_of=profiles_file)
-    except ValueError as exc:
-        summary['skipped'].append(f'Marks of deleted profiles were kept: {exc}.')
 
 
 # results folders a clean_up of this process works on now: the app's sessions are threads of
@@ -807,8 +745,6 @@ def clean_up(results, shown, selected, vacuum, alive, profiles_file, refs_root, 
                  ('Cache entries', True,
                   lambda: _delete_rows(results, shown, selected, current_signature, current_model, vacuum, summary)),
                  ('Marks', 'marks_unbound' in selected, lambda: _delete_marks(results, shown, summary)),
-                 ('Marks of deleted profiles', 'marks_profiles' in selected,
-                  lambda: _delete_profile_marks(results, shown, profiles_file, summary)),
                  ('Reference images', 'references' in selected, references),
                  ('Damaged files set aside', 'broken_files' in selected, broken_files)]
         for name, wanted, step in steps:
@@ -823,10 +759,10 @@ def clean_up(results, shown, selected, vacuum, alive, profiles_file, refs_root, 
     return summary
 
 
-def _stale_temp_files(results, now, pattern=_TEMP_FILE):
-    """The temporary files (pattern) directly in results last changed STALE_TEMP_AGE or more seconds before now."""
+def _stale_temp_files(results, now):
+    """The temporary files (_TEMP_FILE) directly in results last changed STALE_TEMP_AGE or more seconds before now."""
     stale = []
-    for path in _files(results, pattern):
+    for path in _files(results, _TEMP_FILE):
         try:
             if now - path.stat().st_mtime >= STALE_TEMP_AGE:
                 stale.append(path)
@@ -835,47 +771,21 @@ def _stale_temp_files(results, now, pattern=_TEMP_FILE):
     return stale
 
 
-def _file_system_now(folder, name=RESULTS_FILE):
-    """The current time by the clock that stamps files in folder: the mtime of a file created there now.
-
-    A network share stamps files with its own clock, which may run minutes apart from this
-    PC's. time.time() if no file can be created there. The probe file is removed (a process
-    killed meanwhile leaves it as a temporary file of name, see _TEMP_FILE and
-    _PROJECT_TEMP_FILE).
-    """
-    try:
-        probe = _temp_path(Path(folder) / name)
-    except OSError:
-        return time.time()
-    try:
-        return probe.stat().st_mtime
-    except OSError:
-        return time.time()
-    finally:
-        try:
-            probe.unlink()
-        except OSError:  # removed by a later auto_cleanup
-            pass
-
-
 def auto_cleanup(results, now=None):
     """Remove left-over temporary files and the thumbnails nothing links; return a summary.
 
     For the engine at the end of a search, with the run lock held. Left over: the temporary
     thumbnails and the temporary files of the status, result and marks file and of the
     galleries that are at least STALE_TEMP_AGE seconds old (a younger one may be
-    written by an app session now, e.g. marks.json). Their age is measured against the clock
-    of the results folder's file system (_file_system_now; now: a time for tests), so a
-    network share whose clock runs behind this PC's does not make a file being written look
-    old. Every HTML
-    file in results counts as kept here, so a thumbnail one of them or results.json links
-    stays; if one of them or results.json cannot be read, every thumbnail stays. An emptied
-    legacy thumbnail folder is removed. The summary's files and freed count every removed
-    file, temporary those of them that were temporary files.
+    written by an app session now, e.g. marks.json; now: a time for tests). Every HTML file
+    in results counts as kept here, so a thumbnail one of them or results.json links stays;
+    if one of them or results.json cannot be read, every thumbnail stays. The summary's
+    files and freed count every removed file, temporary those of them that were temporary
+    files.
     """
     results = Path(results)
     summary = _new_summary()
-    now = _file_system_now(results) if now is None else now
+    now = time.time() if now is None else now
     for path in [*_temp_thumbnails(results), *_stale_temp_files(results, now)]:
         summary['temporary'] += _remove_file(path, summary)
     try:
@@ -884,29 +794,7 @@ def auto_cleanup(results, now=None):
     except ValueError as exc:
         summary['skipped'].append(f'Thumbnails were kept: {exc}.')
         return summary
-    _delete_unlinked(results, links, listed, [*_files(results / THUMBNAILS_DIR, _THUMBNAIL_NAME),
-                                              *_files(results / LEGACY_THUMBNAILS_DIR, _THUMBNAIL_NAME)], summary)
-    return summary
-
-
-def project_temp_cleanup(folder, now=None):
-    """Remove the temporary files the app's saves left in the project folder folder; return a summary.
-
-    For the app at its start: a kill during a save of profiles.json, its backup or
-    settings.json leaves <name>.<random>.tmp (_PROJECT_TEMP_FILE), which no other cleanup
-    looks at (auto_cleanup only looks at the results folder). Only those at least
-    STALE_TEMP_AGE seconds old by the folder's clock are removed (a younger one may be
-    written by an app session now, as in auto_cleanup; now: a time for tests). The folder's
-    clock is read (with a probe file) only if there is such a file, so a normal start writes
-    nothing into the project folder. The summary is auto_cleanup's.
-    """
-    folder = Path(folder)
-    summary = _new_summary()
-    if not _files(folder, _PROJECT_TEMP_FILE):
-        return summary
-    now = _file_system_now(folder, SETTINGS_FILE) if now is None else now
-    for path in _stale_temp_files(folder, now, _PROJECT_TEMP_FILE):
-        summary['temporary'] += _remove_file(path, summary)
+    _delete_unlinked(results, links, listed, _files(results / THUMBNAILS_DIR, _THUMBNAIL_NAME), summary)
     return summary
 
 
