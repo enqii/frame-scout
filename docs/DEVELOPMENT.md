@@ -164,7 +164,6 @@ Everything stays local; a model not yet in `.cache` is downloaded on its first u
 | `framescout_scoring/` | Scoring package, one file (`__init__.py`): prompt ensemble, scaling, weighting; numpy only |
 | `framescout_images.py` | Image decoding and thumbnails (Pillow, optional HEIF/RAW); no torch; used by the engine and the evaluation tool |
 | `framescout_eval.py`, `assets/framescout_eval_page.html` | Model evaluation tool (see above); not used by the app |
-| `framescout_uninstall.py`, `Uninstall-FrameScout.bat`/`.sh` | Uninstaller |
 | `framescout_check.py`, `Check-FrameScout.bat`/`.sh` | Read-only installation self-test (`framescout_core/install_check.py`) |
 | `install_torch.py`, `Install-FrameScout.bat`/`.sh`, `Start-FrameScout.bat`/`.sh` | Installation (CPU or CUDA build of PyTorch) and start; the `.sh` scripts are the Linux counterparts of the `.bat` files (F47), `tests/test_linux_scripts.py` keeps them in step |
 | `framescout-version-<X.Y.0>.txt` | Marks the version of the folder; the install and start scripts stop if there is more than one (I42); the triage PR renames it to the coming release |

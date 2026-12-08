@@ -256,7 +256,7 @@ analysis from 2026-10-20 (state v1.1), extended by every pull request since. IDs
       and LibRaw in `rawpy` (LGPL/CDDL); who builds and hosts the bundle. Needs a user
       decision. Found on 2026-10-27 in P5 part C.
 - [ ] `decision` **I32 – Repository layout, step 3: entry points in a package (breaking):** move `app.py`,
-      `framescout_engine.py`, `framescout_eval.py`, `framescout_uninstall.py` and
+      `framescout_engine.py`, `framescout_eval.py` and
       `install_torch.py` into a package (e.g. `src/framescout/`, started with
       `python -m framescout.engine`). This changes the documented CLI call
       `python framescout_engine.py`, the Streamlit start command and the `.bat` files, so it is
@@ -298,17 +298,16 @@ analysis from 2026-10-20 (state v1.1), extended by every pull request since. IDs
       SHA and its version comment together", "the private Python that Install-FrameScout.bat
       downloads"). Found on 2026-11-17 in PR #154. Size XS.
 
-- [ ] `ready` **I57 – Remove the own uninstaller (F56 (2)):** `framescout_uninstall.py`,
-      `framescout_core/uninstall.py`, `Uninstall-FrameScout.bat/.sh`, their tests and the
-      references in `framescout_core/paths.py`, the README, the user guide,
-      `docs/DEVELOPMENT.md`, `docs/ARCHITECTURE.md` and `tests/test_linux_scripts.py`. An
-      install keeps everything in one folder (`.python`, `.venv`, `.cache`, `results`), so
-      uninstalling means deleting the folder; the user's photos are never inside it. The docs
-      say this plainly, name what the app writes outside the folder (if anything) and how a
-      user keeps `profiles.json`, `references/` and `results/marks.json` before deleting.
-      Gives up: the confirmation, the running-app check and the report. Closes I19 (an
-      opt-in deletion of user data has no uninstaller left to live in). Decided 2026-11-17.
-      Size M.
+- [ ] `ready` **I58 – Streamlit asks for an e-mail address and writes `~/.streamlit` on the first start:**
+      `streamlit_args` (`framescout_core/app_instance.py`) runs Streamlit with
+      `--server.headless false` but without `--server.showEmailPrompt false`, so the first start
+      on a computer without `~/.streamlit/credentials.toml` shows Streamlit's e-mail prompt in the
+      start window and waits for Enter, then writes that file into the user profile (seen on the
+      WSL2 test machine: a 21-byte file from the day of the first Linux start). It is the one file
+      the app writes outside its folder on every computer, so deleting the folder does not remove
+      it (the user guide names it). Fix: pass `--server.showEmailPrompt false`; check on Windows
+      that no `%USERPROFILE%\.streamlit` appears, then drop it from the user guide's list. Found
+      on 2026-12-08 in PR #167. Size XS.
 
 ### Features (from [docs/IDEAS.md](IDEAS.md))
 
@@ -387,12 +386,12 @@ analysis from 2026-10-20 (state v1.1), extended by every pull request since. IDs
       `framescout_core`, `framescout_ui/review.py`, user guide. Found in F19. Size M.
 - [ ] `hardware` **F48 – One full search in WSL2:** run the Linux scripts of F47 on the home PC
       (WSL2, Ubuntu): install, start, a full search with the CPU build, then with CUDA (needs the
-      Windows NVIDIA driver; unverified) and uninstall; fix what shows up, record the result in
+      Windows NVIDIA driver; unverified); fix what shows up, record the result in
       `docs/ARCHITECTURE.md` → "Verified status". Needs F47 PR 2 first. Progress 2026-11-16:
       one full search with the CPU build ran in WSL2 (Ubuntu) through the app: 4997 photos,
       3 profiles, 0 errors, about 5 minutes (lock and log timestamps), three HTML galleries
       written, results shown in the app. Still open: CUDA, `Check-FrameScout.sh`,
-      `Uninstall-FrameScout.sh`, opening a gallery in the browser. For the CUDA run (F47 part
+      opening a gallery in the browser. For the CUDA run (F47 part
       3): that nvidia-smi in WSL2 reports the Windows driver's number (WSL is compared with
       the Windows minimums of `CUDA_BUILDS`), and whether the Linux CUDA wheels pull in packages that
       `requirements/constraints.txt` does not pin (e.g. `nvidia-*`, `triton`; the CPU
@@ -491,7 +490,8 @@ analysis from 2026-10-20 (state v1.1), extended by every pull request since. IDs
       round (extends the I47 rule; candidates come from this list). Affected: `docs/BACKLOG.md`,
       `.claude/skills/triage/SKILL.md`. Risks: removing features users rely on. Decided
       2026-11-17: the list goes on the roadmap (P54). Decided 2026-11-17: line (2) (own
-      uninstaller) is removed (I57, roadmap P57); all other lines stay open. **Question:**
+      uninstaller) is removed (I57, roadmap P57; done 2026-12-08 in PR #167); all other lines
+      stay open. **Question:**
       which of the other numbered lines go or shrink. Size S (list, done in P54), then M–L per decision. Idea of 2026-11-17.
 - [ ] `ready` **F57 – Second simplification round after I44:** functions that grew through chains
       of review follow-ups (rough line counts, tests about twice as many): (A) RAW fallback for

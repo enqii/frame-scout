@@ -71,9 +71,10 @@ Check the results before you rely on them.
 
 ## Uninstalling
 
-Double-click `Uninstall-FrameScout.bat`. It deletes the environment, the private Python
-and the caches after you confirm, and keeps your photos, profiles, settings and results.
-Then delete the project folder yourself. Details:
+FrameScout keeps its Python, packages, model downloads and temporary files inside its
+folder, so close FrameScout and delete the folder to uninstall it. Your profiles, settings,
+reference images and results are in that folder too: copy them out first if you want to keep
+them, and move out any photos you put into its `photos` folder. Details:
 [user guide](docs/USER-GUIDE.md#uninstalling-details).
 
 ## Documentation

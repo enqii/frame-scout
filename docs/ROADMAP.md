@@ -29,10 +29,10 @@ done are in [docs/ROADMAP-DONE.md](ROADMAP-DONE.md).
       feature lost (F57 C, E, F; kind `code`) (done 2026-12-08 in PR #166)
 
 ### P57 – Remove the own uninstaller (added 2026-11-17)
-- [ ] Remove `framescout_uninstall.py`, `framescout_core/uninstall.py`,
+- [x] Remove `framescout_uninstall.py`, `framescout_core/uninstall.py`,
       `Uninstall-FrameScout.bat/.sh` and their tests; README and user guide say that
       uninstalling means deleting the folder, and what stays outside it (I57, F56 (2); kind
-      `code-risky`; I19 is closed by it)
+      `code-risky`; I19 is closed by it) (done 2026-12-08 in PR #167; finding I58)
 
 ### P58 – Simplify the photo scan and the RAW fallback (added 2026-11-17)
 - [ ] Remove the RAW fallback for truncated JPEGs and the path identities of the photo
