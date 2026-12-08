@@ -19,7 +19,7 @@ from framescout_core.models import MODELS
 from framescout_core.paths import EXAMPLE_PROFILES_FILE
 from framescout_core.photos import distinct_folders, join_scans, remembered_scans, skipped_lines
 from framescout_core.profiles import create_from_example, read_profiles_versioned
-from framescout_core.quick import QUICK_DIR, QUICK_QUERY_MAX, quick_scope_text
+from framescout_core.quick import QUICK_DIR, QUICK_QUERY_MAX
 from framescout_core.results import RESULTS_FILE
 from framescout_core.settings import AI_SETTINGS, engine_command
 from framescout_core.signature import CACHE_FILE
@@ -323,7 +323,12 @@ with search_tab:
     if quick_blocked:
         st.caption(plain(quick_blocked))
     if quick_counts is not None:  # also while blocked, e.g. by the search model
-        st.caption(quick_scope_text(len(photo_scan.paths), *quick_counts))
+        # a partner searched through another file of its shot counts as searched
+        quick_searched = quick_counts[0] + quick_counts[2]
+        st.caption(f'Searches {quick_searched:,} of {len(photo_scan.paths):,} photos: those analyzed with these AI '
+                   'settings.' if quick_searched else
+                   'No photo here is analyzed with these AI settings yet, so a quick search finds nothing. Start a '
+                   'search with your profiles first: it analyzes them.')
     if quick_start:
         query = ' '.join(str(st.session_state.get('quick_query') or '').split())
         if query:
