@@ -102,7 +102,7 @@ GPU and offers "cuda" only then.
 
 ### Linux and WSL
 
-On Linux, including Ubuntu in WSL2 on Windows, the four `.sh` scripts replace the `.bat`
+On Linux, including Ubuntu in WSL2 on Windows, the three `.sh` scripts replace the `.bat`
 files of the same names and work the same way. Linux support is new: the scripts are tested
 in WSL2 up to the PyTorch step, but **no full search has run on Linux yet**. They need a 64-bit
 x86 computer with a common distribution (glibc, e.g. Ubuntu, Debian or Fedora), `bash`, `curl`
@@ -114,7 +114,6 @@ cd ~/FrameScout
 ./Install-FrameScout.sh          # or: bash Install-FrameScout.sh [cpu|cuda]
 ./Start-FrameScout.sh            # Ctrl+C stops the app
 ./Check-FrameScout.sh
-./Uninstall-FrameScout.sh        # [--dry-run]
 ```
 
 - The installer downloads the same Python 3.14.9 as on Windows, built by the
@@ -127,8 +126,8 @@ cd ~/FrameScout
   cannot be used from WSL, nor the other way round; install into a folder of its own. The
   installer of one system replaces the `.python` and `.venv` of the other in the same folder.
 - The app's temporary files and caches go to `.tmp` and `.cache`; a browser that the start
-  script opens (when none runs yet) may put its own there too. Close it before you run the
-  uninstaller.
+  script opens (when none runs yet) may put its own there too. Close it before you delete the
+  folder.
 - GPU support in WSL2 needs the NVIDIA driver on Windows and is not tested; the installer
   checks that Windows driver against the Windows minimums above (on other Linux systems,
   against those of NVIDIA's Linux drivers).
@@ -196,8 +195,8 @@ Model downloads go to `.cache` unless you have set `TORCH_HOME`, `HF_HOME`,
 run then use your folder instead (with only `XDG_CACHE_HOME` set, the model weights go to
 its `torch` and `huggingface` folders, as PyTorch and Hugging Face use it themselves; the
 person detection model still goes to `.cache`). If you set one after models were downloaded, the first
-search downloads them again there (about 600 MB for the default model). The uninstall
-script does not delete such folders outside the project. A `yolo11n.pt` in
+search downloads them again there (about 600 MB for the default model). Deleting the
+FrameScout folder does not remove such folders outside it. A `yolo11n.pt` in
 the folder of a manual run is used instead of the cached copy.
 
 **Analyze ahead** (in the "Search" tab, below Start) analyzes the photos without a search, for example overnight, so
@@ -591,29 +590,26 @@ Person detection helps with people in group photos; turn it off for other motifs
 
 ## Uninstalling details
 
-`Uninstall-FrameScout.bat` (on Linux `Uninstall-FrameScout.sh`; `--dry-run` only shows the
-lists) lists what it deletes and keeps, and deletes only after you type `yes`. Close
-FrameScout first; the script refuses while a search or the app runs, or when `settings.json`
-cannot be read (if no FrameScout window is open but it still says the app runs, delete
-`.tmp/app-instance.lock`). It runs with the private Python in `.python`; without it, it names
-the folders to delete by hand.
+FrameScout has no uninstaller: what the installer and the app create lies in the
+FrameScout folder (apart from the few files listed below), so deleting that folder removes
+FrameScout. Close FrameScout first (the window of `Start-FrameScout.bat`, or Ctrl+C for
+`Start-FrameScout.sh`; wait for a running search to end or stop it), and any program started
+from `.venv`, because Windows does not delete files that a program holds open.
 
-- **Deleted:** `.venv`, `.python`, `.cache` (model weights and pip cache), `.tmp` (except
-  `.tmp/eval`), `.pytest_cache` and the `__pycache__` folders.
-- **Kept:** `photos/`, `references/`, `results/` (with `marks.json`), `profiles.json` and
-  its backup, `settings.json`, `run.log`, the evaluation labels and the program files. A
-  photo or copy folder from your settings is never deleted, also not when it lies inside
-  the project folder.
-- **Outside the project folder:** nothing is deleted. Copied matches stay, and so do caches
-  that FrameScout wrote into your user profile when it ran without the FrameScout scripts
-  (`%USERPROFILE%\.cache\torch` and `huggingface`, `%APPDATA%\Ultralytics`, on Linux
-  `~/.cache/torch`, `~/.cache/huggingface`, `~/.config/Ultralytics`, or the folders of your
-  `TORCH_HOME`, `HF_HOME`, `YOLO_CONFIG_DIR`); other programs may use them, delete them
-  yourself if nothing else needs them.
-- **Could not be deleted:** a file that a program holds open (for example a Python shell
-  started from `.venv`) or that you may not change is listed at the end; the rest is
-  deleted anyway, so such a program loses its environment. Close the program (on Windows,
-  clear the read-only attribute of a read-only file) and run the uninstall again.
-
-Afterwards, delete the project folder yourself to remove FrameScout completely. A Python
-you installed yourself stays in place.
+- **In the folder, deleted with it:** the program files, the private Python (`.python`), the
+  environment (`.venv`), model weights and the pip cache (`.cache`), temporary files (`.tmp`)
+  and your own data: `profiles.json` (with `profiles.json.bak`), `settings.json`,
+  `references/`, `results/` (with `marks.json`), `run.log`, the evaluation labels under
+  `.tmp/eval`, and the default photo folder `photos/`. To keep any of them, copy or move
+  them to another place first.
+- **Outside the folder, kept:** your photo folders and the folders you copied matches to
+  (unless you placed them inside the FrameScout folder); caches that FrameScout wrote into your
+  user profile when it ran without the FrameScout scripts (`%USERPROFILE%\.cache\torch` and
+  `huggingface`, `%APPDATA%\Ultralytics`, on Linux `~/.cache/torch`, `~/.cache/huggingface`,
+  `~/.config/Ultralytics`), or the folders of your own `TORCH_HOME`, `HF_HOME`,
+  `YOLO_CONFIG_DIR` or `XDG_CACHE_HOME`; and Streamlit's `credentials.toml` in
+  `%USERPROFILE%\.streamlit` (on Linux `~/.streamlit`), a small file that Streamlit may write
+  when the app starts. Other programs may use these caches; delete them yourself if nothing
+  else needs them. A Python you installed yourself stays in place.
+- **A file that cannot be deleted** is held open by a program that still runs (or is
+  read-only): close the program, or clear the read-only attribute, and delete the rest.

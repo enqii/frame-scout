@@ -27,11 +27,11 @@ call the app production-ready.
   SigLIP).
 - Publishing the export (E24/E26) in one CPU smoke run; RAW, HEIC and RAW+JPEG pairs in CPU
   smoke runs (PR #26).
-- Installer download of the private Python (P5 part C) and the uninstall, both under `.tmp`.
-- The four `.sh` scripts (F47) in WSL2 (Ubuntu, x86_64) in a folder with blanks, `!`, `&` and
+- Installer download of the private Python (P5 part C) under `.tmp`.
+- The `.sh` scripts (F47) in WSL2 (Ubuntu, x86_64) in a folder with blanks, `!`, `&` and
   parentheses, with a stand-in `install_torch.py`: the Python download with its checksum (and a
-  wrong one), `.venv`, a repaired `.python`, the check, the start up to the missing Streamlit, the
-  uninstall with its exit code 3; and the test suite with that private Python.
+  wrong one), `.venv`, a repaired `.python`, the check, the start up to the missing Streamlit; and
+  the test suite with that private Python.
 - Stop, reload and a second browser tab during a search (A4/A5), once by hand.
 - The app with Streamlit `AppTest` (settings, profile forms, marks, cleanup, quick search,
   find similar) and in headless Edge (settings widgets, gallery, mark colors A49).
@@ -43,7 +43,7 @@ call the app production-ready.
 
 **Not runtime-tested**
 - A fresh `Install-FrameScout.bat` with PyTorch on it, `cuda`/`cu126` installs, other or several
-  GPUs, other Python versions, macOS, a second machine; on Linux CUDA and the uninstall (F48;
+  GPUs, other Python versions, macOS, a second machine; on Linux CUDA (F48;
   one full CPU search through the app ran in WSL2 on 2026-11-16: 4997 photos, no errors).
 - The first download of a model into an empty cache and the fallback after an incomplete cache
   (E38); an export stopped during its writes; closing the
@@ -69,7 +69,7 @@ not run the frontend and cannot see CSS).
 | Shared logic | `framescout_core/` | one module per area, imported from the defining module (`__init__.py` is empty, I45); **standard library only** |
 | Scoring | `framescout_scoring/` | one file, `__init__.py` (a package, not a module, so that a leftover package folder of an older version cannot shadow it); **numpy only** |
 | Evaluation | `framescout_eval.py`, `assets/framescout_eval_page.html` | labelling and AP@k measurement of the search models |
-| Install and run | `Install-FrameScout.bat`, `install_torch.py`, `Start-FrameScout.bat`, `framescout_start.py`, `Check-FrameScout.bat`, `framescout_check.py`, `Uninstall-FrameScout.bat`, `framescout_uninstall.py`; the `.sh` scripts of the same names on Linux | see "Install, start, uninstall" |
+| Install and run | `Install-FrameScout.bat`, `install_torch.py`, `Start-FrameScout.bat`, `framescout_start.py`, `Check-FrameScout.bat`, `framescout_check.py`; the `.sh` scripts of the same names on Linux | see "Install, start, uninstall" |
 | Data | `requirements/`, `assets/profiles.example.json` | pins, examples |
 | Workflow | `.claude/skills/`, `.claude/settings.json`, `.github/` | see "Workflow permissions" |
 
@@ -402,18 +402,12 @@ cache rows, marks, references and galleries. All deletes are permanent. Rules to
   not answer holds the check up until the OS gives up; only the download folders are probed
   (`_download_needs`, `downloaded_models`). A write between two `disk_usage` calls can split one
   drive in two (a missed warning, never a wrong one).
-- **Uninstall** (`Uninstall-FrameScout.bat [--dry-run]`, on Linux `.sh`, P5 part B): runs with the private
-  `.python` (not with `.venv`'s Python, which cannot delete itself; without `.python` it only
-  names the folders to delete by hand), refuses while a search runs, the app holds its start lock
-  or `settings.json` is unreadable, lists what it deletes and what it keeps (`USER_DATA`: photos,
-  references, results with marks, profiles and backup, settings, `run.log`, `.tmp/eval`), and
-  deletes after the answer `yes`. Caches outside the folder are neither listed nor deleted. A
-  program running without these locks is not detected beforehand (I44): deleting goes on, a
-  file it holds open (Windows) or a read-only file ends in the failure list, the rest of
-  that folder is already gone (exit code 1, the private Python stays for another try). Exit
-  code 3: everything deleted except the private Python the script runs with; the `.bat`
-  removes it last. Program files themselves are not deleted.
-- **Linux** (F47): `Install-`, `Start-`, `Check-` and `Uninstall-FrameScout.sh` (bash, LF
+- **Uninstall:** there is no uninstaller; deleting the project folder uninstalls FrameScout. The
+  scripts and the app write into that folder (`.python`, `.venv`, `.cache`, `.tmp`, the user's
+  files) except for what the user guide lists as staying outside it: caches written without the
+  scripts' cache variables, the folders of a user's own cache variables, Streamlit's
+  `~/.streamlit/credentials.toml` (I58), and the photo and copy folders.
+- **Linux** (F47): `Install-`, `Start-` and `Check-FrameScout.sh` (bash, LF
   endings by `.gitattributes`, mode 100755 in git) do what their `.bat` files do, with the same
   exit codes; `tests/test_linux_scripts.py` checks the shared lines and runs them on Linux.
   The private Python is python-build-standalone's `install_only_stripped` build of the same
@@ -430,11 +424,7 @@ cache rows, marks, references and galleries. All deletes are permanent. Rules to
   elsewhere; `paths.WINDOWS` is the one platform test of these decisions) and shows paths in
   the system's form; `CUDA_BUILDS` holds a Windows and a Linux driver minimum per build, and
   WSL (a kernel release with `microsoft`) uses the Windows ones, since its nvidia-smi reports the
-  Windows host's driver (`reports_windows_driver`; not verified on a GPU, F48); the uninstall
-  deletes `.venv/bin/python` and `.python/bin/python3` first and tells a running app only by
-  its start lock (`app_running`, on Windows too; a lock that only looks held gets the start
-  script's way out, `stale_lock_hint`): Linux deletes files in use, so a Python of the
-  environment running without that lock is not reported at all; the check takes a `home` of
+  Windows host's driver (`reports_windows_driver`; not verified on a GPU, F48); the check takes a `home` of
   `.python/bin` for the private Python `.python`.
 
 ## Environment variables, caches and offline loading
@@ -448,8 +438,7 @@ cache rows, marks, references and galleries. All deletes are permanent. Rules to
   engine therefore uses the worktree's own `.cache/`: smoke runs point the variables at the main
   checkout's `.cache/` to avoid a download.
 - Do not promise perfect portability or no residual files: some dependencies may write
-  user-level caches (the uninstall neither lists nor deletes them). Open: E39 (open_clip's URL
-  download ignores the variables), I25 (`framescout_eval.py` builds its own paths).
+  user-level caches, which deleting the project folder does not remove.
 - **Ultralytics (E27/E28):** `import_detector_class` sets `YOLO_OFFLINE=true` (turns off its
   analytics, Sentry and update checks; model downloads still work) and `YOLO_AUTOINSTALL=false`
   (no run-time pip installs) before the import, overriding a user's values, and restores the
