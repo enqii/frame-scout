@@ -143,10 +143,16 @@ def scan_each_folder(folders, extensions=EXT, exclude=None):
     links resolved (_real_key): a link into a folder already walked, e.g. into the same or
     another of folders, or a loop, adds nothing. All real subfolders of all folders are
     walked before any link, so a photo reached both ways is found by its real path, in the
-    folder it is really in. A photo reached by paths that do not resolve to the same path
-    (a hard link, a file link) is found once for each.
+    folder it is really in.
 
-    The output folder exclude is left out wherever it is reached, also through a link.
+    Files are not de-duplicated: a photo with a hard link or a file link, or in a folder
+    reached by two paths that do not resolve to the same one, is found once for each path.
+    Such paths are, e.g., one share by drive letter and by UNC path, a bind mount, or a
+    link that the server of a network share resolves (the client sees a plain folder; a
+    loop of such links is walked until the system rejects the path).
+
+    The output folder exclude is left out wherever its resolved path is reached, also
+    through a link; reached by such another path, it is scanned like any folder.
 
     The modification time and size of each photo and skipped RAW file are kept in stats:
     the app compares them with the cache rows without reading them again (a RAW file's for
@@ -299,7 +305,7 @@ def distinct_folders(folders):
     twice through the list. kept: the folders to search, in list order; dropped: (folder,
     why) of the others. Folders are compared by their paths (_folder_key); a folder that
     two listed paths reach in other ways (e.g. one share by drive letter and by UNC path)
-    is left to the scan, which walks every folder once by its resolved path.
+    is searched once per path.
     """
     unique, dropped, seen = [], [], set()
     for folder in folders:
