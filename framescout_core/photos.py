@@ -282,94 +282,6 @@ def raw_fallbacks(scan):
     return fallbacks
 
 
-class TruncatedImageError(OSError):
-    """A photo whose data ends early, decoded with complete=True (framescout_images.open_image)."""
-
-
-# JPEG markers (jpeg_scans_missing): the start of frame markers (SOF0-SOF15 without DHT, JPG
-# and DAC), the progressive ones among them, start of scan, and the markers without a length
-# (restart markers RST0-RST7, start of image, TEM)
-_JPEG_FRAMES = frozenset(range(0xC0, 0xD0)) - {0xC4, 0xC8, 0xCC}
-_JPEG_PROGRESSIVE = frozenset({0xC2, 0xC6, 0xCA, 0xCE})
-_JPEG_SCAN = 0xDA
-_JPEG_STANDALONE = frozenset(range(0xD0, 0xD8)) | {0xD8, 0x01}
-
-
-def _scan_data_end(data, start):
-    """The position of the marker after the image data of a scan from start on; None if the data ends first."""
-    position = data.find(b'\xff', start)
-    while 0 <= position < len(data) - 1:
-        follower = data[position + 1]
-        # 0x00: a stuffed 0xFF byte; a restart marker belongs to the image data
-        if follower != 0x00 and follower not in _JPEG_STANDALONE:
-            return position
-        position = data.find(b'\xff', position + 2)
-    return None
-
-
-def _scans_cover(components, scans, progressive):
-    """Whether the scans [(component ids, first and last coefficient, precision shift)] complete every component."""
-    if not progressive:
-        return components <= set().union(*(ids for ids, *_ in scans))
-    for component in components:
-        # at full precision (no bits left for a later refinement scan): the DC coefficient
-        # and the AC coefficients 1-63
-        if not any(component in ids and first == 0 and low == 0 for ids, first, _, low in scans):
-            return False
-        ac = set()
-        for ids, first, last, low in scans:
-            if component in ids and first > 0 and low == 0:
-                ac.update(range(first, last + 1))
-        if not ac >= set(range(1, 64)):
-            return False
-    return True
-
-
-def jpeg_scans_missing(data):
-    """Whether the JPEG data, which ends before its end marker, certainly lacks scans.
-
-    Its marker segments are followed from the start: data that ends inside or right after a
-    marker segment (not inside the image data of a scan) lacks scans, and so does data
-    whose scans so far do not cover every component of the frame (baseline) or every
-    coefficient of every component at full precision (progressive). False if it ends inside
-    the image data of a scan that completes the image: whether that data is complete is
-    left to the decoder (framescout_images); False too if the data cannot be followed.
-    """
-    if not data.startswith(b'\xff\xd8'):
-        return False
-    components, progressive, scans = None, False, []
-    position, size = 2, len(data)
-    while True:
-        if position + 1 >= size:
-            return True  # right after a marker segment, or inside a marker
-        if data[position] != 0xFF:
-            return False
-        marker = data[position + 1]
-        if marker == 0xFF:  # fill byte before a marker
-            position += 1
-            continue
-        if marker in _JPEG_STANDALONE:
-            position += 2
-            continue
-        end = position + 2 + int.from_bytes(data[position + 2:position + 4], 'big')
-        if position + 4 > size or end > size:
-            return True  # inside a marker segment
-        payload = data[position + 4:end]
-        if marker in _JPEG_FRAMES and len(payload) >= 6:
-            progressive = marker in _JPEG_PROGRESSIVE
-            components = {payload[6 + 3 * i] for i in range(payload[5]) if 6 + 3 * i < len(payload)}
-        elif marker == _JPEG_SCAN:
-            count = payload[0] if payload else 0
-            if components is None or len(payload) < 4 + 2 * count:
-                return False
-            scans.append(({payload[1 + 2 * i] for i in range(count)}, payload[1 + 2 * count],
-                          payload[2 + 2 * count], payload[3 + 2 * count] & 0x0F))
-            end = _scan_data_end(data, end)
-            if end is None:
-                return not _scans_cover(components, scans, progressive)
-        position = end
-
-
 class RawFallback:
     """The RAW files a search analyzes instead of their partner that cannot be analyzed.
 
@@ -381,61 +293,27 @@ class RawFallback:
     photos(paths) names it in place of its partner, so the shot keeps its place and the
     number of photos stays the same. used: {partner: RAW file} of the analyzed ones.
 
-    A partner must decode completely (strict): a merely truncated JPEG, which decodes with
-    its missing part gray, fails (TruncatedImageError) so that the RAW file is analyzed
-    instead. If that RAW file fails too, retry() returns the truncated partner, which
-    is then analyzed as far as its data goes, so a RAW file LibRaw cannot read does not cost
-    the shot. That also holds for a truncated partner that did not get the RAW file because
-    another partner of the shot failed first: it waits for the RAW file instead of
-    being lost, and stays a failure only once the RAW file was analyzed.
+    A merely truncated JPEG decodes with its missing part gray and is analyzed as it is:
+    only a partner that fails falls back to its RAW file.
     """
 
     def __init__(self, scan):
         self.fallbacks = raw_fallbacks(scan)
         self.failed = []
         self.used = {}
-        self.truncated = set()  # deferred partners that failed only because their data ends early
-        self.lenient = set()  # truncated partners analyzed as far as their data goes (retry)
-        # {RAW file: ([its truncated partners], the partner it was picked for)} of the RAW
-        # files choose picked
-        self._waiting = {}
-        self._late_lost = []  # waiting partners that did not get the RAW file (retry decides)
-        self._retry = []
 
-    def strict(self, path):
-        """Whether path must decode completely: a partner with a RAW file not retried yet."""
-        return path in self.fallbacks and path not in self.lenient
-
-    def defer(self, path, truncated=False):
-        """Record a failed photo; True if it is decided later (by choose or retry), not counted now.
-
-        That is a partner with a RAW file that failed for the first time (truncated: only
-        because its data ends early), or the RAW file choose picked for a truncated
-        partner (its truncated partners are retried). A RAW file picked for a partner that
-        failed otherwise counts as that partner's failure: the truncated partners that
-        wait for it are retried and count on their own.
-        """
-        if path in self._waiting:
-            partners, picked_for = self._waiting.pop(path)
-            self._retry.extend(partners)
-            for partner in partners:
-                if partner != picked_for:
-                    self._late_lost.remove(partner)
-            return picked_for in partners
-        if path not in self.fallbacks or path in self.failed or path in self.lenient:
+    def defer(self, path):
+        """Record a failed photo; True if it is a partner with a RAW file, decided later by choose."""
+        if path not in self.fallbacks or path in self.failed:
             return False
         self.failed.append(path)
-        if truncated:
-            self.truncated.add(path)
         return True
 
     def choose(self, analyzed):
         """Return ({partner: RAW file to analyze instead}, [partners that stay failures]).
 
         analyzed(path) tells whether a photo of the search was analyzed. The deferred
-        failures are decided in the order they were deferred, each one once. The truncated
-        partners of a shot whose RAW file another partner got are not in the list: they wait
-        for the outcome of that RAW file (retry).
+        failures are decided in the order they were deferred, each one once.
         """
         failed, self.failed = self.failed, []
         # only the other partners of shots with a failure are asked about
@@ -449,29 +327,7 @@ class RawFallback:
                 lost.append(partner)
             else:
                 chosen[partner] = raw
-        self._waiting = {raw: ([partner] if partner in self.truncated else [], partner)
-                         for partner, raw in chosen.items()}
-        for partner in lost:
-            raw = self.fallbacks[partner]
-            if partner in self.truncated and raw in self._waiting:
-                self._waiting[raw][0].append(partner)
-                self._late_lost.append(partner)
-        self._waiting = {raw: wait for raw, wait in self._waiting.items() if wait[0]}
-        return chosen, [partner for partner in lost if partner not in self._late_lost]
-
-    def retry(self):
-        """Return (truncated partners whose RAW file failed too, partners that stay failures).
-
-        The first are analyzed as far as their data goes; from then on they are no longer
-        strict, and a failure of theirs counts (defer returns False). The second are the
-        truncated partners that waited for the RAW file another partner of their shot got,
-        which was analyzed: they count as failures now. Called once the RAW files
-        choose picked are done.
-        """
-        partners, self._retry, self._waiting = self._retry, [], {}
-        lost, self._late_lost = self._late_lost, []
-        self.lenient.update(partners)
-        return partners, lost
+        return chosen, lost
 
     def use(self, partner, raw):
         self.used[partner] = raw
