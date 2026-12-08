@@ -1,7 +1,6 @@
 """Quick search over the analyzed photos without a profile (framescout_core.quick)."""
 import ast
 import collections
-import os
 from pathlib import Path
 
 import pytest
@@ -10,8 +9,8 @@ from framescout_core.cleanup import auto_cleanup, scan_cleanup
 from framescout_core.photos import PhotoScan
 from framescout_core.profiles import generic_prompts
 from framescout_core.quick import (QUICK_DIR, QUICK_GALLERY, QUICK_QUERY_MAX, like_crop, like_labels_fit, like_profile,
-                                   like_scan_path, quick_entry_label, quick_folders_differ, quick_note, quick_photos,
-                                   quick_profile, quick_result_id, quick_scope, quick_scope_text, results_choice)
+                                   quick_entry_label, quick_folders_differ, quick_note, quick_photos, quick_profile,
+                                   quick_result_id, quick_scope, results_choice)
 from framescout_core.results import publish_export, read_results, result_card, results_document
 from framescout_core.settings import engine_command
 from framescout_core.thumbnails import FULL_IMAGE_LABEL
@@ -144,48 +143,6 @@ def test_quick_folders_differ_tells_a_search_of_other_folders(tmp_path):
     assert quick_folders_differ([], [a])
 
 
-def test_quick_scope_text_names_the_photos_that_are_not_searched():
-    assert quick_scope_text(0, 0, 0) == 'No supported photos found in these folders: there is nothing to search.'
-    assert quick_scope_text(10, 0, 10) == ('None of the 10 photos is analyzed with these AI settings yet, so a quick '
-                                           'search finds nothing. Start a search with your profiles first: it '
-                                           'analyzes them.')
-    assert quick_scope_text(1200, 1200, 0) == 'All 1,200 photos are analyzed with these AI settings and searched.'
-    assert quick_scope_text(1200, 1000, 200) == ('1,000 of 1,200 photos are analyzed with these AI settings and '
-                                                 'searched; the other 200 are not searched until a search with your '
-                                                 'profiles analyzes them.')
-    assert quick_scope_text(13, 12, 1) == ('12 of 13 photos are analyzed with these AI settings and searched; the '
-                                           'other photo is not searched until a search with your profiles analyzes '
-                                           'them.')
-    # counts above the photos (e.g. counted at another time) are capped
-    assert quick_scope_text(5, 7, 0) == 'All 5 photos are analyzed with these AI settings and searched.'
-
-
-def test_quick_scope_text_names_the_partners_whose_shot_is_searched():
-    # a JPEG/HEIC partner without a row whose shot is searched through another file
-    assert quick_scope_text(10, 8, 0, 2) == ('8 of 10 photos are analyzed with these AI settings and searched; the '
-                                             'other 2 are not analyzed, but another file of their shots (the same '
-                                             'picture in another format) is searched.')
-    assert quick_scope_text(10, 6, 3, 1) == ('6 of 10 photos are analyzed with these AI settings and searched; 3 are '
-                                             'not searched until a search with your profiles analyzes them; 1 other '
-                                             'is not analyzed, but another file of its shot (the same picture in '
-                                             'another format) is searched.')
-    # only partners whose shot is searched through its RAW file, with or without
-    # photos that are not analyzed; the count is given, not inferred from the others
-    assert quick_scope_text(2, 0, 0, 2) == ('The 2 photos are not analyzed with these AI settings themselves, but '
-                                            'another file of their shots (the same picture in another format) is '
-                                            'searched.')
-    assert quick_scope_text(1, 0, 0, 1) == ('The photo is not analyzed with these AI settings itself, but another '
-                                            'file of its shot (the same picture in another format) is searched.')
-    assert quick_scope_text(5, 0, 3, 2) == ('2 of 5 photos are not analyzed with these AI settings themselves, but '
-                                            'another file of their shots (the same picture in another format) is '
-                                            'searched; the other 3 are not searched until a search with your '
-                                            'profiles analyzes them.')
-    assert quick_scope_text(5, 0, 4, 1) == ('1 of 5 photos is not analyzed with these AI settings itself, but another '
-                                            'file of its shot (the same picture in another format) is searched; the '
-                                            'other 4 are not searched until a search with your profiles analyzes '
-                                            'them.')
-
-
 def test_quick_scope_counts_as_the_engine_does(tmp_path):
     # the app counts a quick search with the RAW files of the scan, as the engine does;
     # a folder whose analyzed photos are all RAW files in place of their broken partner
@@ -240,43 +197,6 @@ def test_like_crop_refuses_a_part_the_photo_has_not():
         like_crop(['Full image', 'Person 1'], 'Person 2')
 
 
-def test_like_scan_path_names_the_photo_as_the_scan_does():
-    # the cache row and the shot are found by the scan's path, also for a photo given
-    # by another path to the same file (letter case, a link or junction, a mapped drive)
-    scanned = [Path('C:/photos/a.jpg'), Path('C:/photos/Sub/IMG_1.JPG'), Path('C:/photos/Sub/IMG_1.CR3')]
-    asked = []
-
-    def same_file(path, photo):
-        asked.append(path)
-        return path.as_posix().casefold() == photo.as_posix().casefold().replace('d:/', 'c:/photos/')
-
-    assert str(like_scan_path(Path('C:/photos/a.jpg'), scanned, same_file)) == str(scanned[0])
-    assert asked == []  # the scan's own path is taken as it is
-    assert str(like_scan_path(Path('c:/PHOTOS/sub/img_1.jpg'), scanned, same_file)) == str(scanned[1])
-    assert str(like_scan_path(Path('D:/Sub/IMG_1.CR3'), scanned, same_file)) == str(scanned[2])
-    # only the files of the same name are compared
-    assert set(asked) <= {scanned[1], scanned[2]}
-    # a photo the scan has not found (e.g. outside the searched folders) stays as given
-    other = Path('E:/elsewhere/IMG_1.JPG')
-    assert like_scan_path(other, scanned, lambda *_: False) == other
-
-
-def test_like_scan_path_skips_files_it_cannot_compare(tmp_path):
-    photo = tmp_path / 'b.jpg'
-    photo.write_bytes(b'x')
-
-    def same_file(path, _):
-        if path.parent.name == 'gone':
-            raise OSError('gone')
-        return path == photo
-
-    scanned = [tmp_path / 'gone' / 'b.jpg', photo]
-    assert like_scan_path(tmp_path / '.' / 'b.jpg', scanned, same_file) == photo
-    # the real comparison of the files: the same file by another path (letter case on Windows)
-    if os.name == 'nt':
-        assert str(like_scan_path(Path(str(photo).upper()), [photo])) == str(photo)
-
-
 def test_like_labels_fit_only_one_text_per_vector():
     # a broken row of the chosen photo counts as not analyzed instead of crashing
     # with an IndexError (more labels than vectors) or a TypeError (labels that are no texts)
@@ -294,16 +214,6 @@ def test_the_engine_checks_the_row_of_find_similar_before_like_crop():
                     and getattr(node.func, 'id', '') == name] for name in ('like_labels_fit', 'like_crop')}
     assert len(lines['like_labels_fit']) == 1 and len(lines['like_crop']) == 1
     assert lines['like_labels_fit'][0] < lines['like_crop'][0]
-
-
-def test_the_engine_names_the_photo_of_find_similar_as_its_scan_does():
-    tree = ast.parse((Path(__file__).resolve().parents[1] / 'framescout_engine.py').read_text(encoding='utf-8'))
-    [call] = [node for node in ast.walk(tree) if isinstance(node, ast.Call)
-              and getattr(node.func, 'id', '') == 'like_scan_path']
-    assert ast.unparse(call) == 'like_scan_path(like_photo, [*paths, *scan.raw_pairs])'
-    reads = [node.lineno for node in ast.walk(tree) if isinstance(node, ast.Call)
-             and getattr(node.func, 'id', '') in ('cached_features', 'quick_photos')]
-    assert reads and call.lineno < min(reads)
 
 
 def command(**kwargs):

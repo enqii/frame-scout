@@ -35,8 +35,8 @@ from framescout_core.photos import (RawFallback, TruncatedImageError, distinct_f
 from framescout_core.pipeline import Lazy, draft_size, group_batches, prefetch, progress_due, progress_line, store_group
 from framescout_core.priority import lower_priority, torch_threads
 from framescout_core.profiles import load_profiles, query_labels
-from framescout_core.quick import (QUICK_DIR, QUICK_GALLERY, like_crop, like_labels_fit, like_profile, like_scan_path,
-                                   quick_note, quick_photos, quick_profile)
+from framescout_core.quick import (QUICK_DIR, QUICK_GALLERY, like_crop, like_labels_fit, like_profile, quick_note,
+                                   quick_photos, quick_profile)
 from framescout_core.results import (QUERY_NOTE, RESULTS_FILE, closest_query, publish_export, query_caption,
                                      result_card, results_document, search_fingerprint)
 from framescout_core.run_status import (LOADING_DETECTOR, RUN_LOCK, RUN_STATUS, StatusReporter, final_status,
@@ -301,7 +301,8 @@ def search(args, parser, roots, dropped, output, status, warnings):
         if like and args.scores_file:
             # its scores are image similarities, not the text scores the evaluation reads
             parser.error('--scores-file is not available with --like.')
-        like_photo = Path(os.path.abspath(args.like)) if like else None  # mapped to the scan's path below
+        # the cache keys a photo by the path the scan found it at: --like must name it so
+        like_photo = Path(os.path.abspath(args.like)) if like else None
         like_part = FULL_IMAGE_LABEL if args.like_part is None else args.like_part
         if like and not like_photo.is_file():
             parser.error(f'Photo not found: {like_photo}')
@@ -328,11 +329,6 @@ def search(args, parser, roots, dropped, output, status, warnings):
     paths = scan.paths
     # the RAW file of a JPEG/HEIC partner that cannot be decoded is analyzed instead
     raw_fallback = RawFallback(scan)
-    if like:
-        # the cache row and the shot of "Find similar"'s photo are found by the path the scan
-        # names it by, also if it was given by another one to the same file
-        like_photo = like_scan_path(like_photo, [*paths, *scan.raw_pairs])
-        profiles = [like_profile(like_photo, like_part)]
     # files that are not analyzed are named, not skipped without a note; a missing decoder
     # is named only if the folder has files of it
     for line in skipped_lines(scan, DECODERS):
