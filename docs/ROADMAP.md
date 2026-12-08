@@ -26,7 +26,7 @@ done are in [docs/ROADMAP-DONE.md](ROADMAP-DONE.md).
 
 ### P56 – Simplify without losing a feature (added 2026-11-17)
 - [x] Remove the leftovers in `cleanup.py`, the quick search and `run_status.py`: no
-      behavior change (F57 C, E, F; kind `code`) (done 2026-12-08 in PR #166)
+      feature lost (F57 C, E, F; kind `code`) (done 2026-12-08 in PR #166)
 
 ### P57 – Remove the own uninstaller (added 2026-11-17)
 - [ ] Remove `framescout_uninstall.py`, `framescout_core/uninstall.py`,
