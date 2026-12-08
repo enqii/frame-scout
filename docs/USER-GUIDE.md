@@ -174,8 +174,8 @@ folder). Subfolders are searched too, and one search covers all listed folders. 
 listed twice or inside another listed folder is searched once; a missing folder (e.g. a
 disconnected drive) is left out with a note. Links to folders inside a photo folder are
 followed, but each folder is searched once, even if it is reachable through several links.
-A photo with several hard links, or one share listed by its drive letter and by its UNC
-path, may be searched (and shown) once per path.
+A photo with several hard links or file links, or one share listed by its drive letter and
+by its UNC path, may be searched (and shown) once per path.
 
 The tab shows how many photos each folder holds. To keep the app fast on large or network
 folders, the count is made once per browser session and again only when you change the

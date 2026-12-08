@@ -117,9 +117,12 @@ user decision (a multilingual model is E21, a hold point).
   are left out with a log line, it is an error only if none exists. An output folder equal to
   or containing a photo folder is an error. `scan_each_folder` follows folder links and walks
   each folder once by its resolved path (`realpath`; links into walked folders and loops add
-  nothing), and leaves out the output folder wherever it is reached. Known limit: a photo
-  reached by paths that do not resolve to the same path (a hard link, a file link, possibly
-  one share by drive letter and by UNC path) is searched once per path. A photo is
+  nothing), and leaves out the output folder wherever its resolved path is reached. Known
+  limit: files are not de-duplicated, so a photo with a hard link or file link, or in a folder
+  reached by two paths that do not resolve to the same one (one share by drive letter and by
+  UNC path, a bind mount, a link the server of a share resolves), is searched once per path;
+  an output folder reached by such a path is scanned, and a loop of server-resolved links is
+  walked until the system rejects the path. A photo is
   named in galleries and `results.json` by `photo_name` (folder label plus relative path).
   Cache rows and marks are keyed by the absolute path.
 - Extensions come from `EXT`; Pillow reads JPEG, PNG, WebP, BMP, TIFF, AVIF, `pillow-heif` adds
