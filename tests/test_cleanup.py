@@ -100,7 +100,7 @@ class Project:
     def scan(self, current=CURRENT, current_model=DEFAULT_MODEL, **options):
         return scan_cleanup(self.results, self.profiles, self.refs, current, current_model=current_model, **options)
 
-    def clean(self, scan, selected, vacuum=False, alive=lambda pid, status: False, current=CURRENT,
+    def clean(self, scan, selected, vacuum=False, alive=lambda pid: False, current=CURRENT,
               current_model=DEFAULT_MODEL, **options):
         return clean_up(self.results, scan, selected, vacuum, alive, self.profiles, self.refs, current,
                         current_model=current_model, **options)
@@ -541,7 +541,7 @@ def test_the_search_model_must_be_named(project):
         scan_cleanup(project.results, project.profiles, project.refs, CURRENT)
     scan = project.scan()
     with pytest.raises(TypeError, match='current_model'):
-        clean_up(project.results, scan, set(), False, lambda pid, status: False, project.profiles, project.refs,
+        clean_up(project.results, scan, set(), False, lambda pid: False, project.profiles, project.refs,
                  CURRENT)
 
 
@@ -745,7 +745,7 @@ def test_the_cleanup_is_refused_while_a_search_is_being_started(project):
     project.thumb(T1)
     (project.results / RUN_STATUS).write_text(json.dumps({'phase': 'starting', 'pid': 4242}), encoding='utf-8')
     scan = project.scan()
-    summary = project.clean(scan, everything(scan), alive=lambda pid, status: pid == 4242)
+    summary = project.clean(scan, everything(scan), alive=lambda pid: pid == 4242)
     assert summary['refused'] and (project.thumbs / T1).exists()
 
 

@@ -20,7 +20,7 @@ NOW = time.mktime((2026, 11, 2, 12, 30, 45, 0, 0, -1))
 BROKEN = CACHE_FILE + '.broken-20261102-123045'
 
 
-def no_engine(pid, status):
+def no_engine(pid):
     return False
 
 
@@ -145,7 +145,7 @@ def test_the_check_is_refused_while_a_search_runs(tmp_path):
 def test_the_check_is_refused_while_a_search_is_being_started(tmp_path):
     healthy_cache(tmp_path)
     (tmp_path / RUN_STATUS).write_text(json.dumps({'phase': 'starting', 'pid': 4242}), encoding='utf-8')
-    result = check_cache(tmp_path, lambda pid, status: pid == 4242)
+    result = check_cache(tmp_path, lambda pid: pid == 4242)
     assert result['refused'] and result['state'] is None
 
 

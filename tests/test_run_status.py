@@ -4,7 +4,6 @@ import os
 import subprocess
 import sys
 import time
-from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -12,7 +11,7 @@ import pytest
 from framescout_core.locks import RunLock, lock_held
 from framescout_core.run_status import (ALL_ANALYZED, FINAL_PHASES, LOADING_DETECTOR, NOTHING_NEW, RUN_LOCK, RUN_STATUS,
                                         StatusReporter, analysis_only, analysis_result_text, final_status,
-                                        nothing_new_message, read_status, run_active, run_name, started_in_time,
+                                        nothing_new_message, read_status, run_active, run_name,
                                         status_fraction, status_text, stopped_status, write_status)
 
 REPO = Path(__file__).resolve().parents[1]
@@ -406,34 +405,6 @@ def test_a_stopped_run_is_marked_interrupted_and_keeps_its_progress():
     assert (stopped['pid'], stopped['started'], stopped['done'], stopped['total']) == (5, 't', 7, 9)
     assert stopped['exit_code'] is None
     assert status['phase'] == 'analyzing'  # the input is not changed
-
-
-# --- started_in_time: is a process with the status's pid really that run's? ---
-
-STARTED = '2026-10-21T10:00:00+02:00'
-STARTED_EPOCH = datetime.fromisoformat(STARTED).timestamp()
-
-
-def test_the_run_process_was_created_before_its_status_was_written():
-    # the app writes "starting" right after Popen, the engine writes its status after it
-    # started; "started" has whole seconds, so a process created in the same second is accepted
-    status = {'pid': 5, 'started': STARTED}
-    assert started_in_time(status, STARTED_EPOCH - 3)
-    assert started_in_time(status, STARTED_EPOCH + 0.9)
-
-
-def test_a_process_that_reused_the_pid_later_is_not_the_run():
-    # a killed engine leaves a status that is not final; another process (even another
-    # engine with another --output) that gets the same pid later must not count
-    status = {'pid': 5, 'started': STARTED}
-    assert not started_in_time(status, STARTED_EPOCH + 10)
-    assert not started_in_time(status, STARTED_EPOCH + 3600)
-
-
-def test_a_status_without_a_readable_start_time_matches_no_process():
-    assert not started_in_time({'pid': 5}, STARTED_EPOCH)
-    assert not started_in_time({'pid': 5, 'started': 'yesterday'}, STARTED_EPOCH)
-    assert not started_in_time({'pid': 5, 'started': 17}, STARTED_EPOCH)
 
 
 # --- final_status: the engine's final phase from its exit code ---

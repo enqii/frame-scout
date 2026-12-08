@@ -648,7 +648,7 @@ def _holding_run_lock(results, alive, lock_timeout):
 
     Yields None, or why the block must do nothing (a key of _BUSY): 'running' if a search
     holds the lock (not free within lock_timeout seconds), 'starting' if a search is being
-    started (alive(pid, status) tells whether the process of a "starting" status runs).
+    started (alive(pid) tells whether the process of a "starting" status runs).
     No search can start while the lock is held. Creates results for the lock file.
     """
     results = Path(results)
@@ -661,7 +661,7 @@ def _holding_run_lock(results, alive, lock_timeout):
     _CLEANING.add(key)
     try:
         status = read_status(results / RUN_STATUS)
-        yield 'starting' if run_active(status, False, lambda pid: alive(pid, status)) else None
+        yield 'starting' if run_active(status, False, alive) else None
     finally:
         _CLEANING.discard(key)
         lock.release()
@@ -697,7 +697,7 @@ def clean_up(results, shown, selected, vacuum, alive, profiles_file, refs_root, 
     checked (_PathCheck); of marks.json only those entries are removed.
 
     Holds the run lock of results, so it is refused while a search runs (also one being
-    started: alive(pid, status) tells whether the process of a "starting" status runs) and
+    started: alive(pid) tells whether the process of a "starting" status runs) and
     no search can start meanwhile. Under the lock everything is looked at again, and only
     what the scan showed and still qualifies now is deleted: e.g. a reference image a profile
     uses since the scan stays (profiles.json and its .bak are read again), and so does a
