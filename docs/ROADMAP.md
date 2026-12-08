@@ -25,8 +25,8 @@ done are in [docs/ROADMAP-DONE.md](ROADMAP-DONE.md).
       narrow widths (A58; kind `docs`) (done 2026-12-08; findings A60, A61)
 
 ### P56 – Simplify without losing a feature (added 2026-11-17)
-- [ ] Remove the leftovers in `cleanup.py`, the quick search and `run_status.py`: no
-      behavior change (F57 C, E, F; kind `code`)
+- [x] Remove the leftovers in `cleanup.py`, the quick search and `run_status.py`: no
+      behavior change (F57 C, E, F; kind `code`) (done 2026-12-08 in PR #166)
 
 ### P57 – Remove the own uninstaller (added 2026-11-17)
 - [ ] Remove `framescout_uninstall.py`, `framescout_core/uninstall.py`,

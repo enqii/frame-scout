@@ -320,7 +320,7 @@ thumbnails.
 **Quick search** (between the search status and **Results**) tries a motif without creating a
 profile: type a search text in English (up to 300 characters) and press "Quick search". It
 searches only the photos already analyzed with the current AI settings (the caption says
-"N of M photos analyzed and searched"; a photo whose same picture in another format, such as the RAW file, is searched is not counted as missing), so it is fast and loads no person detector or analysis;
+"Searches N of M photos"; a photo whose same picture in another format, such as the RAW file, is searched counts as searched), so it is fast and loads no person detector or analysis;
 it is not available while no photo is analyzed, while a search runs, without an existing photo
 folder or when the search model cannot be used; a line below the field says which (and in which tab
 to fix it).
@@ -536,13 +536,12 @@ deleted folder, or of a folder whose photos were all moved or deleted (see the t
 |---|---|---|
 | Temporary thumbnail files | yes | Left by a search stopped while writing the galleries |
 | Galleries of renamed or deleted profiles | yes | HTML galleries that belong neither to a current profile nor to the last search |
-| Thumbnails no gallery shows | yes | Thumbnails neither the last search nor a kept gallery shows |
+| Thumbnails no gallery shows | yes | Thumbnails neither the last search nor a kept gallery shows (the folder `vorschaubilder` of older versions is left as it is) |
 | Cache entries of unbound photos | no | Analyses of photos no longer at their path. A photo is checked only if its drive or network share can be reached and its folder still exists and is not empty. A disconnected drive or an unmounted share leaves the folder missing or empty, so its photos are not checked, and a note counts them (connect the drive and scan again). A renamed, deleted or emptied folder looks the same, so the analyses of its photos are not offered; if they are gone for good, put any file into that folder (create it again if needed) and scan again. If a drive letter now belongs to another disk, or a mount point of an unmounted drive on Linux/macOS still holds a file, the photos of that drive look unbound too (check the folders the scan lists) |
 | Marks of unbound photos | no | Your marks of photos no longer at their path (only these marks, never `marks.json` itself; checked like the cache entries) |
 | Cache entries of older versions or unknown settings | yes | Analyses of an earlier FrameScout version or of command-line-only settings |
 | Cache entries of other AI settings | no | Analyses with other person detection settings; used again if you switch back |
 | Cache entries of other search models | no | Analyses of another search model; used again if you switch back |
-| Marks of deleted profiles | no | Your marks saved under a profile name that no profile in `profiles.json` has now, listed as "<profile>: N marks" (only these marks, never `marks.json` itself; not offered if `profiles.json` or `marks.json` cannot be read). If you create a profile of that name before deleting, its marks are kept |
 | Reference images no profile uses | no | Images in `references/` that neither `profiles.json` nor its backup names. After a rename whose backup rewrite failed, the old names are offered after the next save of the profiles |
 | Damaged files set aside | no | `marks.json.broken-<date>` and `cache.sqlite3.broken-<date>` (with their `-journal`/`-wal`/`-shm` files) in `results` |
 
