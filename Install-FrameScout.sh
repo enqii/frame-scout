@@ -57,8 +57,8 @@ failed() {
   exit 1
 }
 
-# A .python is reused only if it is complete and the pinned version: a leftover of an
-# uninstall that stopped halfway, or the Python of an older pin, is downloaded again.
+# A .python is reused only if it is complete and the pinned version: a leftover of a
+# delete that stopped halfway, or the Python of an older pin, is downloaded again.
 private_python_works() {
   [ -x .python/bin/python3 ] && .python/bin/python3 -I -c "import sys, platform, venv, ensurepip; sys.exit(platform.python_version() not in sys.argv[1:])" "$PYTHON_VERSION" >/dev/null 2>&1
 }
