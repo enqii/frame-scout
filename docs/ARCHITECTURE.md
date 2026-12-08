@@ -113,11 +113,13 @@ user decision (a multilingual model is E21, a hold point).
 ### Photo folders and formats
 
 - A search covers a list of photo folders (A25). `distinct_folders` drops duplicates and
-  folders inside another listed folder (by normalized path and file identity); missing folders
+  folders inside another listed folder (by normalized path); missing folders
   are left out with a log line, it is an error only if none exists. An output folder equal to
-  or containing a photo folder is an error. `scan_each_folder` walks each real folder once by
-  identity (links into walked folders and loops add nothing; A28/A29), de-duplicates hard
-  links and file symlinks, and leaves out the output folder wherever it is reached. A photo is
+  or containing a photo folder is an error. `scan_each_folder` follows folder links and walks
+  each folder once by its resolved path (`realpath`; links into walked folders and loops add
+  nothing), and leaves out the output folder wherever it is reached. Known limit: a photo
+  reached by paths that do not resolve to the same path (a hard link, a file link, possibly
+  one share by drive letter and by UNC path) is searched once per path. A photo is
   named in galleries and `results.json` by `photo_name` (folder label plus relative path).
   Cache rows and marks are keyed by the absolute path.
 - Extensions come from `EXT`; Pillow reads JPEG, PNG, WebP, BMP, TIFF, AVIF, `pillow-heif` adds
@@ -126,8 +128,9 @@ user decision (a multilingual model is E21, a hold point).
 - RAW (E25): the embedded preview if its longer edge is at least `RAW_PREVIEW_MIN_EDGE` (1024),
   else a half-size sensor decode. A RAW file next to a same-named `.jpg/.jpeg/.heic/.heif`
   partner is skipped; if the partner cannot be analyzed, `RawFallback` analyzes the RAW file in
-  its place (E30). A truncated JPEG partner counts as failed when a RAW file exists (strict
-  decode, E46/E53/E57); truncated HEIF/AVIF always fail strictly (E59). Details are in the
+  its place (E30). A merely truncated JPEG partner decodes with its missing part gray and is
+  analyzed as it is (known limit: its RAW file is not used then); truncated HEIF/AVIF always
+  fail strictly (E59, per-thread strict loading in `framescout_images`). Details are in the
   docstrings of `framescout_images` and `RawFallback`.
 - Changing the RAW decoding needs an `ENGINE_TEMPLATE` bump (it changes embeddings).
 - Cache damage (E50): an error of the cache file itself while opening or storing stops the
