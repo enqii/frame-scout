@@ -23,7 +23,7 @@ from .paths import script
 APP_HOST = '127.0.0.1'
 # Streamlit's default port first, then the next nine
 APP_PORTS = tuple(range(8501, 8511))
-# the folder of the instance files, below the project folder (temporary files, deleted by the uninstaller)
+# the folder of the instance files, below the project folder (temporary files)
 INSTANCE_DIR = '.tmp'
 INSTANCE_FILE = 'app-instance.json'
 INSTANCE_LOCK = 'app-instance.lock'

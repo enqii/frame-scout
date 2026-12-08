@@ -69,7 +69,7 @@ echo The Python environment in .venv does not work: its Python or pip is missing
 echo installer repairs it.
 :python
 rem A .python is reused only if it is complete and the pinned version: a
-rem leftover of an uninstall or a delete that stopped halfway, or the Python of an older
+rem leftover of a delete that stopped halfway, or the Python of an older
 rem pin, is downloaded again.
 if not exist ".python\python.exe" goto python_download
 ".python\python.exe" -I -c "import sys, platform, venv, ensurepip; sys.exit(platform.python_version() not in sys.argv[1:])" %PYTHON_VERSION% >nul 2>&1
