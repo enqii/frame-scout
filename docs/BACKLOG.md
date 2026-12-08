@@ -493,7 +493,7 @@ analysis from 2026-10-20 (state v1.1), extended by every pull request since. IDs
       uninstaller) is removed (I57, roadmap P57; done 2026-12-08 in PR #167); all other lines
       stay open. **Question:**
       which of the other numbered lines go or shrink. Size S (list, done in P54), then M–L per decision. Idea of 2026-11-17.
-- [ ] `ready` **F57 – Second simplification round after I44:** functions that grew through chains
+- [ ] `decision` **F57 – Second simplification round after I44:** functions that grew through chains
       of review follow-ups (rough line counts, tests about twice as many): (A) RAW fallback for
       truncated JPEG partners (E46 → E53 → E57, about 200 lines: `jpeg_scans_missing`, the
       per-thread strict loading in `framescout_images.py`, the truncated/retry part of
@@ -513,6 +513,8 @@ analysis from 2026-10-20 (state v1.1), extended by every pull request since. IDs
       Risks: (A) and (B) change which photos are analyzed or counted. Decided 2026-11-17: (C), (E), (F) go in
       roadmap P56, (A) and (B) in P58 (both remove); (D) stays open as `decision` (product
       decision: keep or shrink the time estimate). (C), (E), (F) done 2026-12-08 in
-      [PR #166](https://github.com/enqii/frame-scout/pull/166). Size
+      [PR #166](https://github.com/enqii/frame-scout/pull/166); (A), (B) done 2026-12-08 in
+      [PR #170](https://github.com/enqii/frame-scout/pull/170) (the per-thread strict loading
+      stays for E59's HEIF/AVIF). Size
       M (all letters: about 550 lines of code and 1,000–1,200 of tests less). Idea of
       2026-11-17.

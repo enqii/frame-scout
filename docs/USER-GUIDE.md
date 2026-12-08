@@ -172,10 +172,10 @@ few example profiles that you can edit or delete.
 Enter one or more local image folders, one per line (default: `photos` in the project
 folder). Subfolders are searched too, and one search covers all listed folders. A folder
 listed twice or inside another listed folder is searched once; a missing folder (e.g. a
-disconnected drive) is left out with a note. The same folder reached by another path (another drive
-letter, a UNC path, a junction) is recognized and searched once. Links to folders inside a
-photo folder are followed, but each folder and each photo is searched once, even if it is
-reachable through several links or by a hard link. The log and the "Photo source" tab say how many photos and folders were found again that way and searched once.
+disconnected drive) is left out with a note. Links to folders inside a photo folder are
+followed, but each folder is searched once, even if it is reachable through several links.
+A photo with several hard links, or one share listed by its drive letter and by its UNC
+path, may be searched (and shown) once per path.
 
 The tab shows how many photos each folder holds. To keep the app fast on large or network
 folders, the count is made once per browser session and again only when you change the
@@ -477,7 +477,7 @@ ARW, ORF, RW2, RAF, PEF, SRW).
   1024 pixels long, otherwise it decodes the RAW data at half size. Colors are the
   camera's, not your own RAW development.
 - If a JPEG or HEIC of the same name is next to a RAW file ("RAW+JPEG" mode), only the
-  JPEG/HEIC is searched. If that JPEG cannot be read, or is cut off or damaged in the middle, the RAW file is analyzed instead. A JPEG that lacks only its end marker is searched itself. A HEIC that is cut off fails (it is counted as a failed photo) instead of being searched as a black image.
+  JPEG/HEIC is searched. If that JPEG or HEIC cannot be read at all, the RAW file is analyzed instead. A JPEG that is cut off or damaged in the middle is searched itself, with its missing part gray. A HEIC that is cut off fails (it then falls back to its RAW file, or counts as a failed photo) instead of being searched as a black image.
 - The search log and the "Photo source" tab name skipped files and why.
 - Browsers cannot show HEIC or RAW files: in the HTML gallery the thumbnail works, but a
   click downloads the file. "Open photo" in the app uses the program Windows has for it.
