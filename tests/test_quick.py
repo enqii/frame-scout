@@ -149,13 +149,13 @@ def test_quick_scope_counts_as_the_engine_does(tmp_path):
     # has photos to search. Review: (searched, not analyzed, partners) count the scan's
     # photos, so they add up to them; searched are the photos with a row of their own
     jpeg, heic, raw, other = (tmp_path / name for name in ('a.jpg', 'a.heic', 'a.cr3', 'b.jpg'))
-    scan = PhotoScan([jpeg, heic, other], [raw], collections.Counter(), 0, 0, {})
+    scan = PhotoScan([jpeg, heic, other], [raw], collections.Counter(), {})
     assert quick_scope(scan, {raw}) == (0, 1, 2)
     assert quick_scope(scan, {jpeg, other}) == (2, 0, 1)
     assert quick_scope(scan, {jpeg, raw}) == (1, 1, 1)
     assert quick_scope(scan, set()) == (0, 3, 0)
     # a shot of a JPEG and a HEIC whose only row is its RAW file's: both are partners
-    pair = PhotoScan([jpeg, heic], [raw], collections.Counter(), 0, 0, {})
+    pair = PhotoScan([jpeg, heic], [raw], collections.Counter(), {})
     assert quick_scope(pair, {raw}) == (0, 0, 2)
 
 

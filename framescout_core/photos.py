@@ -26,15 +26,11 @@ SKIPPED_EXTENSIONS_SHOWN = 5
 
 # paths: the photos to analyze, sorted; raw_pairs: the RAW files skipped for a partner of
 # the same name, sorted; unsupported: Counter {extension: files} of the other files ('' for
-# files without an extension); found_again: the photos found again through another path (a
-# link or hard link) and analyzed once; folders_again: the folders reached again through a
-# link, searched once (both 0 by default); stats: {path: (mtime_ns, size)} of the paths
-# and raw_pairs as the scan saw them, which the app compares with the cache rows (empty
+# files without an extension); stats: {path: (mtime_ns, size)} of the paths and raw_pairs as the scan saw them, which the app compares with the cache rows (empty
 # by default: a photo without one is looked at when needed). The default is a
 # plain dict, so that a scan can be pickled and copied; it is shared, so the stats
 # of a scan are never changed
-PhotoScan = collections.namedtuple('PhotoScan', 'paths raw_pairs unsupported found_again folders_again stats',
-                                   defaults=(0, 0, {}))
+PhotoScan = collections.namedtuple('PhotoScan', 'paths raw_pairs unsupported stats', defaults=({},))
 
 # Whether this Python environment can read AVIF (Pillow built with libavif), HEIC/HEIF
 # (pillow-heif) and camera RAW (rawpy) files.
@@ -95,20 +91,6 @@ def _shot(path):
     return path.parent, path.stem.casefold()
 
 
-def _identity(path):
-    """The (device, file id) of what path names, following links; None if it cannot be read.
-
-    Two paths of the same identity are the same folder or file, e.g. a mapped drive letter
-    and the UNC path of the same share, a subst drive, a junction or a hard link. None
-    also for a file system without file ids (st_ino 0): such paths are compared by text.
-    """
-    try:
-        stat = os.stat(path)
-    except (OSError, ValueError):
-        return None
-    return (stat.st_dev, stat.st_ino) if stat.st_ino else None
-
-
 def _file_stat(path):
     """os.stat of a photo file, or None if it cannot be read."""
     try:
@@ -122,27 +104,13 @@ def _file_times(stat):
     return None if stat is None else (stat.st_mtime_ns, stat.st_size)
 
 
-def _file_identity(stat):
-    """The identity of a photo file of its _file_stat: _identity with its size and modification time.
-
-    Hard links and file links share all four. Including size and time keeps two different
-    photos apart on a file system whose file ids are not unique.
-    """
-    if stat is None:
-        return None
-    return (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns) if stat.st_ino else None
-
-
-def _real_path_key(path):
-    """The key of a folder or file without an identity: its path with all links resolved.
-
-    A link loop on a file system without file ids then still ends at a folder walked before.
-    """
+def _real_key(path):
+    """The key a folder is walked once by: its _folder_key with all links resolved."""
     try:
         path = os.path.realpath(path)
     except (OSError, ValueError):
         pass
-    return 'path', _folder_key(path)
+    return _folder_key(path)
 
 
 def _is_link(entry):
@@ -171,58 +139,36 @@ def scan_each_folder(folders, extensions=EXT, exclude=None):
     RAW_PARTNER_EXT is in the same folder and is supported itself.
 
     Folder links (symbolic links and junctions) are followed, so event folders linked into
-    one folder are searched, but every folder is walked once, compared by its identity
-    (_identity): a link into a folder already walked, e.g. into the same or another of
-    folders, or a loop, adds nothing. All real subfolders of all folders are walked before
-    any link, so a photo reached both ways is found by its real path, in the folder it is
-    really in. A photo found twice by another path (a hard link, a file link) counts once,
-    for the first path in that order (photos are the same when their identity, size and
-    modification time are: _file_identity). A folder or file whose identity cannot be read
-    is compared by its path with all links resolved (_real_path_key).
+    one folder are searched, but every folder is walked once, compared by its path with all
+    links resolved (_real_key): a link into a folder already walked, e.g. into the same or
+    another of folders, or a loop, adds nothing. All real subfolders of all folders are
+    walked before any link, so a photo reached both ways is found by its real path, in the
+    folder it is really in. A photo reached by paths that do not resolve to the same path
+    (a hard link, a file link) is found once for each.
 
-    The output folder exclude is left out wherever it is reached: as one of folders or
-    inside one (by path), or through a link or another path (by identity). A folder that
-    cannot be read through one path is tried again through another.
+    The output folder exclude is left out wherever it is reached, also through a link.
 
-    Each PhotoScan counts what was left out as found before, for the folder it was
-    reached through again: found_again, the photos found again by another path, and
-    folders_again, the folder links into a folder already walked (also a loop); a folder
-    listed twice or inside another listed one is not counted (see distinct_folders).
-
-    The modification time and size of each photo and skipped RAW file, read for its identity
-    anyway, are kept in stats: the app compares them with the cache rows without reading
-    them again (a RAW file's for a quick search).
+    The modification time and size of each photo and skipped RAW file are kept in stats:
+    the app compares them with the cache rows without reading them again (a RAW file's for
+    a quick search).
     """
-    exclude_path = None if exclude is None else Path(exclude)
-    exclude_id = None if exclude is None else _identity(exclude)
+    exclude_key = None if exclude is None else _real_key(exclude)
     found = [[] for _ in folders]
     unsupported = [collections.Counter() for _ in folders]
-    found_again, folders_again = [0] * len(folders), [0] * len(folders)
-    seen_folders, seen_files = set(), set()
+    seen, stats = set(), {}
     real = collections.deque((index, Path(folder)) for index, folder in enumerate(folders))
     links = collections.deque()
 
-    def excluded(folder, identity):
-        if exclude_path is None:
-            return False
-        return (folder == exclude_path or exclude_path in folder.parents
-                or (exclude_id is not None and identity == exclude_id))
-
-    def walk(index, folder, via_link):
-        identity = _identity(folder) or _real_path_key(folder)
-        if identity in seen_folders:
-            # only a link is counted: a folder listed twice or inside another listed one is
-            # distinct_folders' case, which the app and the engine name themselves
-            folders_again[index] += via_link
-            return
-        if excluded(folder, identity):
+    def walk(index, folder):
+        key = _real_key(folder)
+        if key in seen or (exclude_key is not None and (key == exclude_key or _inside_key(key, exclude_key))):
             return
         try:
             with os.scandir(folder) as listing:
                 entries = sorted(listing, key=lambda entry: entry.name)
         except (OSError, ValueError):
             return  # missing or not readable: nothing found, as with Path.rglob
-        seen_folders.add(identity)
+        seen.add(key)
         for entry in entries:
             path = folder / entry.name
             try:
@@ -237,23 +183,17 @@ def scan_each_folder(folders, extensions=EXT, exclude=None):
                 if suffix not in extensions:
                     unsupported[index][suffix] += 1
                     continue
-                stat = _file_stat(path)
-                file_identity = _file_identity(stat) or _real_path_key(path)
-                if file_identity in seen_files:
-                    found_again[index] += 1
-                else:
-                    seen_files.add(file_identity)
-                    found[index].append(path)
-                    if stat is not None:
-                        stats[path] = _file_times(stat)
+                found[index].append(path)
+                times = _file_times(_file_stat(path))
+                if times is not None:
+                    stats[path] = times
 
-    stats = {}
     while real or links:
-        walk(*(real.popleft() + (False,) if real else links.popleft() + (True,)))
+        walk(*(real.popleft() if real else links.popleft()))
     scans = []
-    for paths, counts, again, folders_seen in zip(found, unsupported, found_again, folders_again):
+    for paths, counts in zip(found, unsupported):
         photos, pairs = _shot_pairs(paths)
-        scans.append(PhotoScan(sorted(photos), sorted(pairs), counts, again, folders_seen,
+        scans.append(PhotoScan(sorted(photos), sorted(pairs), counts,
                                {p: stats[p] for p in (*photos, *pairs) if p in stats}))
     return scans
 
@@ -351,45 +291,28 @@ def _inside_key(key, parent):
     return key != parent and key.startswith(_inside_prefix(parent))
 
 
-def distinct_folders(folders, identity=_identity):
+def distinct_folders(folders):
     """Return (kept, dropped) of the listed photo folders of a search.
 
     folders: resolved paths in the order listed. A folder listed twice is searched once, and
     a folder inside another listed folder is searched as part of it, so no photo is found
     twice through the list. kept: the folders to search, in list order; dropped: (folder,
-    why) of the others. Folders are compared by their paths and by their identity
-    (identity(path): see _identity), so the same folder by another path, e.g. a mapped
-    drive letter and the UNC path of one share, a subst drive or a junction, is recognized
-    too, and so is a folder whose parent folder is another listed folder by another path.
-    A folder without an identity (e.g. a missing one) is compared by its path only.
-
-    identity is called once per listed folder, and for the parent folders of a folder only
-    when it and at least one other listed folder have an identity, so an unreachable
-    network folder is not asked again for each of its parent folders.
+    why) of the others. Folders are compared by their paths (_folder_key); a folder that
+    two listed paths reach in other ways (e.g. one share by drive letter and by UNC path)
+    is left to the scan, which walks every folder once by its resolved path.
     """
-    unique, unique_ids, dropped, seen = [], [], [], {}
+    unique, dropped, seen = [], [], set()
     for folder in folders:
-        key, folder_id = _folder_key(folder), identity(folder)
-        first = seen.get(key) or (seen.get(folder_id) if folder_id is not None else None)
-        if first is not None:
-            note = ('is listed twice' if _folder_key(first) == key
-                    else f'is the same folder as the listed folder {first} by another path')
-            dropped.append((folder, f'The photo folder {folder} {note}; it is searched once.'))
+        key = _folder_key(folder)
+        if key in seen:
+            dropped.append((folder, f'The photo folder {folder} is listed twice; it is searched once.'))
             continue
-        seen[key] = folder
-        if folder_id is not None:
-            seen[folder_id] = folder
+        seen.add(key)
         unique.append(folder)
-        unique_ids.append(folder_id)
     keys = [_folder_key(f) for f in unique]
-    ids = {folder_id: folder for folder, folder_id in zip(unique, unique_ids) if folder_id is not None}
     kept = []
-    for folder, key, folder_id in zip(unique, keys, unique_ids):
+    for folder, key in zip(unique, keys):
         parent = next((f for f, k in zip(unique, keys) if _inside_key(key, k)), None)
-        if parent is None and folder_id is not None and len(ids) > 1:
-            # a parent folder of folder that is another listed folder by another path
-            parent = next((ids[i] for i in map(identity, folder.parents)
-                           if i is not None and i in ids and ids[i] is not folder), None)
         if parent is None:
             kept.append(folder)
         else:
@@ -477,7 +400,7 @@ def photo_name(path, folders, labels):
 def scan_folders(folders, extensions=EXT, exclude=None):
     """Return the PhotoScan of several photo folders together (scan_photos of each, joined).
 
-    folders should be distinct_folders' kept list; scan_each_folder finds no photo twice.
+    folders should be distinct_folders' kept list; scan_each_folder walks no folder twice.
     """
     return join_scans(scan_each_folder(folders, extensions, exclude))
 
@@ -510,15 +433,13 @@ def remembered_scans(memory, folders, extensions=EXT, exclude=None, recount=Fals
 
 def join_scans(scans):
     """Return one PhotoScan of the PhotoScans of several folders (the app counts each folder on its own)."""
-    paths, pairs, unsupported, found_again, folders_again, stats = [], [], collections.Counter(), 0, 0, {}
+    paths, pairs, unsupported, stats = [], [], collections.Counter(), {}
     for scan in scans:
         paths += scan.paths
         pairs += scan.raw_pairs
         unsupported.update(scan.unsupported)
-        found_again += scan.found_again
-        folders_again += scan.folders_again
         stats.update(scan.stats)
-    return PhotoScan(sorted(paths), sorted(pairs), unsupported, found_again, folders_again, stats)
+    return PhotoScan(sorted(paths), sorted(pairs), unsupported, stats)
 
 
 def _files(count, kind=''):
@@ -531,8 +452,6 @@ def skipped_lines(scan, decoders=ALL_DECODERS):
 
     Files of a missing decoder (see decoders) get one line with the reason, and only if the
     folder has such files; they are not named again as an unsupported extension.
-    Photos and folders reached again through another path get a line each, so a
-    count lower than a file manager's is explained.
     """
     lines = []
     if scan.raw_pairs:
@@ -555,13 +474,6 @@ def skipped_lines(scan, decoders=ALL_DECODERS):
         if more > 0:
             shown.append(f'{more} more extension' + ('' if more == 1 else 's'))
         lines.append(f'{_files(sum(other.values()))} skipped (unsupported extension): ' + ', '.join(shown) + '.')
-    if scan.found_again:
-        noun = 'photo' if scan.found_again == 1 else 'photos'
-        lines.append(f'{scan.found_again} {noun} found again through another path (a link or hard link), '
-                     'analyzed once.')
-    if scan.folders_again:
-        noun = 'folder' if scan.folders_again == 1 else 'folders'
-        lines.append(f'{scan.folders_again} {noun} reached again through a link, searched once.')
     return lines
 
 
