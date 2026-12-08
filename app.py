@@ -325,10 +325,14 @@ with search_tab:
     if quick_counts is not None:  # also while blocked, e.g. by the search model
         # a partner searched through another file of its shot counts as searched
         quick_searched = quick_counts[0] + quick_counts[2]
-        st.caption(f'Searches {quick_searched:,} of {len(photo_scan.paths):,} photos: those analyzed with these AI '
-                   'settings.' if quick_searched else
-                   'No photo here is analyzed with these AI settings yet, so a quick search finds nothing. Start a '
-                   'search with your profiles first: it analyzes them.')
+        if not photo_scan.paths:
+            st.caption('No supported photos found in these folders: there is nothing to search.')
+        elif quick_searched:
+            st.caption(f'Searches {quick_searched:,} of {len(photo_scan.paths):,} photos: those analyzed with these '
+                       'AI settings.')
+        else:
+            st.caption('No photo here is analyzed with these AI settings yet, so a quick search finds nothing. '
+                       'Start a search with your profiles first: it analyzes them.')
     if quick_start:
         query = ' '.join(str(st.session_state.get('quick_query') or '').split())
         if query:
