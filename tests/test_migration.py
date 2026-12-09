@@ -1,6 +1,7 @@
 """The one-time conversion of the user's files from the names of earlier versions (framescout_core.migration)."""
 import json
 import sqlite3
+from pathlib import Path
 
 import pytest
 
@@ -49,6 +50,23 @@ def test_an_empty_context_next_to_the_old_field_gets_its_value(tmp_path, context
         {'name': 'Red car', 'franchise': 'Vehicles', 'context': context, 'features': 'red paint'}]})
     migrate_user_files(profiles, tmp_path / 'settings.json', print)
     assert stored(profiles) == {'profiles': [{'name': 'Red car', 'context': 'Vehicles', 'features': 'red paint'}]}
+
+
+def test_a_transient_read_error_does_not_skip_the_conversion(tmp_path, monkeypatch):
+    # on Windows another program may hold the file for a moment at the app's start
+    profiles = write(tmp_path / 'profiles.json', {'profiles': [{'name': 'Red car', 'franchise': 'Vehicles'}]})
+    real_read = Path.read_bytes
+    calls = []
+
+    def flaky(self):
+        calls.append(self)
+        if len(calls) == 1:
+            raise PermissionError('in use')
+        return real_read(self)
+
+    monkeypatch.setattr(Path, 'read_bytes', flaky)
+    migrate_user_files(profiles, tmp_path / 'settings.json', print, retry_delay=0)
+    assert stored(profiles) == {'profiles': [{'name': 'Red car', 'context': 'Vehicles'}]}
 
 
 @pytest.mark.parametrize('old, expected', [

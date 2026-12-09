@@ -11,7 +11,7 @@ up as <name>.bak first; the engine converts its output folder under its run lock
 import json
 import os
 
-from ._common import _json_object, _update_locked
+from ._common import _json_object, _previous_content, _update_locked
 from .cleanup import THUMBNAILS_DIR
 from .profiles import PROFILES_LOCK_TIMEOUT
 from .settings import SETTINGS_LOCK_TIMEOUT
@@ -82,9 +82,12 @@ def migrate_user_files(profiles, settings, log, attempts=5, retry_delay=0.05):
             return _json_object(content, what)
 
         try:
-            if not filename.exists() or update(parse(filename.read_bytes())) is None:
+            # read with retries like every read of these files: on Windows another program may
+            # hold the file for a moment, and a skipped conversion is not retried before the next start
+            if update(parse(_previous_content(filename, attempts, retry_delay))) is None:
                 continue  # the usual case: no lock, no write
-            _update_locked(filename, parse, update, attempts, retry_delay, timeout, backup=True)
+            if not _update_locked(filename, parse, update, attempts, retry_delay, timeout, backup=True):
+                continue  # converted or changed by another writer in between
         except ValueError:
             continue
         except OSError as exc:
