@@ -14,7 +14,7 @@ from pathlib import Path
 
 from .photos import raw_fallbacks
 from .profiles import generic_prompts
-from .thumbnails import FULL_IMAGE_LABEL, crop_label
+from .thumbnails import FULL_IMAGE_LABEL
 
 QUICK_DIR = 'quick'
 QUICK_GALLERY = 'quick.html'
@@ -25,8 +25,8 @@ QUICK_QUERY_MAX = 300
 def quick_profile(query):
     """Return the search profile of a quick search for query, as load_profiles builds one of that name.
 
-    White space (also line breaks) is joined to single spaces; the text is not split at
-    "|" as a --character is. Raises ValueError for an empty text or one longer than
+    White space (also line breaks) is joined to single spaces; the text is searched as typed
+    (e.g. not split at "|"). Raises ValueError for an empty text or one longer than
     QUICK_QUERY_MAX characters.
     """
     name = ' '.join(str(query).split())
@@ -52,13 +52,12 @@ def like_profile(photo, part):
 def like_crop(labels, part):
     """Return the index of the crop of a cache row whose label (as the gallery shows it) is part.
 
-    labels: the crop labels stored in the cache row (crop_label maps the legacy ones).
-    Raises ValueError naming the parts the row has if it has no such part.
+    labels: the crop labels stored in the cache row. Raises ValueError naming the parts the
+    row has if it has no such part.
     """
-    shown = [crop_label(label) for label in labels]
-    if part in shown:
-        return shown.index(part)
-    raise ValueError(f'The photo has no part "{part}" with these AI settings, only: {", ".join(shown)}.')
+    if part in labels:
+        return labels.index(part)
+    raise ValueError(f'The photo has no part "{part}" with these AI settings, only: {", ".join(labels)}.')
 
 
 def like_labels_fit(labels, count):

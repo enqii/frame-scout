@@ -38,7 +38,7 @@ def test_require_profile_names_a_name_that_is_no_profile(tmp_path):
 
 
 def test_the_current_format_is_read_unchanged_including_unknown_keys(tmp_path):
-    profiles = [{'name': 'Red car', 'franchise': 'Vehicles', 'features': 'red',
+    profiles = [{'name': 'Red car', 'context': 'Vehicles', 'features': 'red',
                  'prompts': ['a red car'], 'reference_images': ['references/red-car/reference-1.jpg'],
                  'note': 'kept'},
                 {'name': 'Bär'}]
@@ -63,7 +63,7 @@ def test_the_v3_format_is_converted_instead_of_read_as_empty(tmp_path):
     'Dog',                                      # a plain string
     {'profiles': {'name': 'Dog'}},              # "profiles" is not a list
     {'profiles': ['Dog']},                      # a profile is not an object
-    {'profiles': [{'franchise': 'Pets'}]},      # no name
+    {'profiles': [{'context': 'Pets'}]},      # no name
     {'profiles': [{'name': 'Dog'}, {'name': ' dog '}]},  # duplicate name
     {'profiles': [{'name': 'Dog', 'prompts': 'a dog'}]},  # wrong field type
     {'Dog': 'a dog'},                           # v3 with a string instead of a prompt list
@@ -82,13 +82,13 @@ def test_malformed_json_raises_a_value_error(tmp_path):
 
 def test_saved_profiles_are_read_back_and_loadable_by_the_engine(tmp_path):
     path = tmp_path / 'profiles.json'
-    profiles = [{'name': 'Bär', 'franchise': '', 'features': 'brown fur', 'prompts': [],
+    profiles = [{'name': 'Bär', 'context': '', 'features': 'brown fur', 'prompts': [],
                  'reference_images': []}]
     save_profiles(path, profiles)
     assert json.loads(path.read_text(encoding='utf-8')) == {'profiles': profiles}
     assert 'Bär' in path.read_text(encoding='utf-8')  # readable, not \u-escaped
     assert read_profiles(path) == profiles
-    assert [p['name'] for p in load_profiles(path, [])] == ['Bär']
+    assert [p['name'] for p in load_profiles(path)] == ['Bär']
 
 
 def test_other_top_level_keys_of_the_file_are_kept(tmp_path):

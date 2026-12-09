@@ -6,16 +6,9 @@ import shutil
 from ._common import _publish_via_temp
 
 
-# Label of the uncropped photo among the crops; person crops are labelled "Person <n>".
+# Label of the uncropped photo among the crops; person crops are labelled "Person <n>". The
+# labels are stored in the feature cache and shown on the gallery cards as they are.
 FULL_IMAGE_LABEL = 'Full image'
-# Labels are stored in the feature cache; rows written before the English translation
-# carry the German label. Mapping them on display keeps those rows valid.
-_LEGACY_LABELS = {'Gesamtbild': FULL_IMAGE_LABEL}
-
-
-def crop_label(stored):
-    """Return the gallery label for a crop label stored in the feature cache."""
-    return _LEGACY_LABELS.get(stored, stored)
 
 
 def thumbnail_name(path, mtime_ns):
@@ -23,12 +16,12 @@ def thumbnail_name(path, mtime_ns):
     return hashlib.sha256((str(path) + str(mtime_ns)).encode()).hexdigest()[:24] + '.jpg'
 
 
-def ensure_thumbnail(path, thumbs, legacy_thumbs, render, log, mtime_ns=None):
+def ensure_thumbnail(path, thumbs, copy_from, render, log, mtime_ns=None):
     """Return the file name of path's thumbnail in the folder thumbs, or None on failure.
 
-    An existing thumbnail is reused; one of an older version in legacy_thumbs (same name =
-    same photo and modification time; None: no such folder) is copied and left in place;
-    otherwise render(path, target) writes a new one. Any failure, including a photo that
+    An existing thumbnail is reused; one in the folder copy_from (same name = same photo and
+    modification time; None: no such folder) is copied and left in place; otherwise
+    render(path, target) writes a new one. Any failure, including a photo that
     was deleted or moved after scoring, is reported with log(message) and the photo
     is skipped, so one missing file cannot abort the whole HTML export. render must
     write to the target it is given (a temporary .jpg name, not the final one). The name
@@ -39,7 +32,7 @@ def ensure_thumbnail(path, thumbs, legacy_thumbs, render, log, mtime_ns=None):
         name = thumbnail_name(path, path.stat().st_mtime_ns if mtime_ns is None else mtime_ns)
         target = thumbs / name
         if not target.exists():
-            old = None if legacy_thumbs is None else legacy_thumbs / name
+            old = None if copy_from is None else copy_from / name
             if old is not None and old.is_file():
                 def write(tmp):
                     shutil.copyfile(old, tmp)
@@ -90,10 +83,10 @@ class SkippedPhotos:
     def __init__(self, log, limit=SKIP_LOG_LIMIT):
         self.paths, self.log, self.limit = set(), log, limit
 
-    def thumbnail(self, path, thumbs, legacy_thumbs, render):
+    def thumbnail(self, path, thumbs, copy_from, render):
         if path in self.paths:
             return None
-        name = ensure_thumbnail(path, thumbs, legacy_thumbs, render, self._log)
+        name = ensure_thumbnail(path, thumbs, copy_from, render, self._log)
         if name is None:
             self.paths.add(path)
         return name

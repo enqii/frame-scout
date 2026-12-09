@@ -27,6 +27,7 @@ profiles.json.lock
 /settings.json
 /settings.json.*.tmp
 /settings.json.lock
+/settings.json.bak
 
 # Claude Code: agent worktrees and personal settings
 .claude/worktrees/

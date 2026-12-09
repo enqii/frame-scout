@@ -320,7 +320,7 @@ def command_run(args):
     if missing:
         raise UsageError(f'Photo folder not found: {", ".join(missing)}')
     try:
-        profile_count = len(load_profiles(profiles, []))
+        profile_count = len(load_profiles(profiles))
     except (OSError, ValueError) as exc:
         raise UsageError(f'The profiles file {profiles} cannot be used: {exc}')
     models = args.models.split(',') if args.models else list(MODEL_KEYS)
@@ -369,7 +369,7 @@ def profile_details(collection):
     if not config:
         return {}
     try:
-        return {p['name'].strip(): (p.get('franchise', ''), p.get('features', ''))
+        return {p['name'].strip(): (p.get('context', ''), p.get('features', ''))
                 for p in read_profiles(Path(config['profiles']))}
     except (OSError, ValueError):
         return {}

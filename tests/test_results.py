@@ -510,18 +510,18 @@ def test_duplicate_profile_names_are_rejected(tmp_path):
 
 def test_the_fingerprint_follows_the_search_texts_and_the_reference_images(tmp_path):
     (tmp_path / 'r.jpg').write_bytes(b'x')
-    base = {'name': 'Red car', 'franchise': 'Vehicles', 'features': 'red paint', 'prompts': ['a red car'],
+    base = {'name': 'Red car', 'context': 'Vehicles', 'features': 'red paint', 'prompts': ['a red car'],
             'reference_images': ['r.jpg']}
 
     def fingerprint(**changes):
-        [profile] = load_profiles(write_profiles(tmp_path, [{**base, **changes}]), [])
+        [profile] = load_profiles(write_profiles(tmp_path, [{**base, **changes}]))
         return search_fingerprint(profile, tmp_path)
 
     same = fingerprint()
     assert fingerprint() == same
     assert fingerprint(name='Red car ') == same  # the stored name is stripped
     assert fingerprint(features='blue paint') != same
-    assert fingerprint(franchise='') != same
+    assert fingerprint(context='') != same
     assert fingerprint(prompts=[]) != same
     assert fingerprint(reference_images=[]) != same
 
@@ -530,7 +530,7 @@ def test_profile_fingerprints_of_the_apps_profile_file(tmp_path):
     path = write_profiles(tmp_path, [{'name': 'Red car'}, {'name': 'Bicycle', 'features': 'two wheels'}])
     fingerprints = profile_fingerprints(path)
     assert list(fingerprints) == ['Red car', 'Bicycle']
-    assert fingerprints == {p['name']: search_fingerprint(p, tmp_path) for p in load_profiles(path, [])}
+    assert fingerprints == {p['name']: search_fingerprint(p, tmp_path) for p in load_profiles(path)}
     assert profile_fingerprints(write_profiles(tmp_path, [])) == {}
     assert profile_fingerprints(tmp_path / 'missing.json') == {}
 
@@ -544,7 +544,7 @@ def test_a_moved_project_folder_keeps_the_fingerprints(tmp_path):
     assert before == after
     # a reference outside it counts by its absolute path
     outside = {**profile, 'reference_images': [str(tmp_path / 'elsewhere.jpg')]}
-    [loaded] = load_profiles(write_profiles(tmp_path / 'C' / 'FrameScout', [outside]), [])
+    [loaded] = load_profiles(write_profiles(tmp_path / 'C' / 'FrameScout', [outside]))
     assert search_fingerprint(loaded, tmp_path / 'C' / 'FrameScout') != before['Red car']
 
 
