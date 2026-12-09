@@ -24,16 +24,16 @@ def write_profiles(folder, data, encoding='utf-8'):
 
 def test_name_only_profile_gets_four_generic_prompts(tmp_path):
     path = write_profiles(tmp_path, {'profiles': [{'name': 'Golden Retriever'}]})
-    [profile] = load_profiles(path, [])
+    [profile] = load_profiles(path)
     assert profile == {'name': 'Golden Retriever', 'prompts': generic('Golden Retriever'), 'generated': 4,
                        'refs': []}
 
 
 def test_context_features_and_custom_prompts_are_combined_in_order(tmp_path):
     path = write_profiles(tmp_path, {'profiles': [{
-        'name': 'Red car', 'franchise': 'Vehicles', 'features': ' red bodywork, four wheels ',
+        'name': 'Red car', 'context': 'Vehicles', 'features': ' red bodywork, four wheels ',
         'prompts': ['a red sports car'], 'reference_images': []}]})
-    [profile] = load_profiles(path, [])
+    [profile] = load_profiles(path)
     assert profile['prompts'] == generic('Red car (Vehicles)') + [
         'A photograph of Red car (Vehicles), with red bodywork, four wheels.',
         'An image showing red bodywork, four wheels, depicting Red car (Vehicles).',
@@ -45,9 +45,9 @@ def test_context_features_and_custom_prompts_are_combined_in_order(tmp_path):
 def test_query_labels_name_the_queries_in_scoring_order(tmp_path):
     # the averaged generated texts first, named by the motif, then each custom text
     path = write_profiles(tmp_path, {'profiles': [{
-        'name': 'Red car', 'franchise': 'Vehicles', 'features': 'four wheels',
+        'name': 'Red car', 'context': 'Vehicles', 'features': 'four wheels',
         'prompts': ['a red sports car', 'a car in the snow']}]})
-    [profile] = load_profiles(path, [])
+    [profile] = load_profiles(path)
     assert query_labels(profile) == ['motif "Red car"', '"a red sports car"', '"a car in the snow"']
     assert query_labels(quick_profile('a dog')) == ['motif "a dog"']
     # "Find similar" has no text
@@ -61,7 +61,7 @@ def test_query_labels_follow_the_queries_of_the_scoring(tmp_path):
     path = write_profiles(tmp_path, {'profiles': [
         {'name': 'Red car', 'features': 'four wheels', 'prompts': ['a red sports car', 'a car in the snow']},
         {'name': 'Dog'}]})
-    for profile in [*load_profiles(path, []), quick_profile('a dog'), like_profile('/photos/a.jpg', 'Full image')]:
+    for profile in [*load_profiles(path), quick_profile('a dog'), like_profile('/photos/a.jpg', 'Full image')]:
         prompts, generated = profile['prompts'], profile['generated']
         queries = text_queries(np.eye(len(prompts), max(len(prompts), 1)), generated)
         labels = query_labels(profile)
@@ -79,14 +79,14 @@ def test_query_labels_show_custom_texts_without_stray_white_space(tmp_path):
     # or padding inside the quotes
     path = write_profiles(tmp_path, {'profiles': [{
         'name': 'Red car', 'prompts': ['  a red\n sports   car \n', 'a car in the snow']}]})
-    [profile] = load_profiles(path, [])
+    [profile] = load_profiles(path)
     assert profile['prompts'][-2] == '  a red\n sports   car \n'
     assert query_labels(profile) == ['motif "Red car"', '"a red sports car"', '"a car in the snow"']
 
 
 def test_name_is_stripped(tmp_path):
-    path = write_profiles(tmp_path, {'profiles': [{'name': '  Red car  ', 'franchise': '  '}]})
-    [profile] = load_profiles(path, [])
+    path = write_profiles(tmp_path, {'profiles': [{'name': '  Red car  ', 'context': '  '}]})
+    [profile] = load_profiles(path)
     assert profile['name'] == 'Red car'
     assert profile['prompts'] == generic('Red car')
 
@@ -95,19 +95,19 @@ def test_reference_paths_are_resolved_relative_to_the_profile_file(tmp_path):
     folder = tmp_path / 'project'
     folder.mkdir()
     path = write_profiles(folder, {'profiles': [{'name': 'Dog', 'reference_images': ['references/dog/a.jpg']}]})
-    [profile] = load_profiles(path, [])
+    [profile] = load_profiles(path)
     assert profile['refs'] == [(folder / 'references' / 'dog' / 'a.jpg').resolve()]
 
 
 def test_utf8_bom_and_non_ascii_names_are_accepted(tmp_path):
     path = write_profiles(tmp_path, {'profiles': [{'name': 'Bär'}]}, encoding='utf-8-sig')
     assert path.read_bytes().startswith(b'\xef\xbb\xbf')
-    assert [p['name'] for p in load_profiles(path, [])] == ['Bär']
+    assert [p['name'] for p in load_profiles(path)] == ['Bär']
 
 
 def test_legacy_v3_mapping_of_names_to_prompts(tmp_path):
     path = write_profiles(tmp_path, {'Dog': ['a dog on a meadow'], 'Cat': []})
-    profiles = load_profiles(path, [])
+    profiles = load_profiles(path)
     assert [p['name'] for p in profiles] == ['Dog', 'Cat']
     assert profiles[0]['prompts'] == generic('Dog') + ['a dog on a meadow']
     assert profiles[1]['prompts'] == generic('Cat')
@@ -122,20 +122,20 @@ def test_legacy_v3_mapping_of_names_to_prompts(tmp_path):
 ])
 def test_invalid_document_structure_is_rejected(tmp_path, data):
     with pytest.raises(ValueError):
-        load_profiles(write_profiles(tmp_path, data), [])
+        load_profiles(write_profiles(tmp_path, data))
 
 
 def test_malformed_json_raises_a_value_error(tmp_path):
     path = tmp_path / 'profiles.json'
     path.write_text('{"profiles": [', encoding='utf-8')
     with pytest.raises(ValueError):  # json.JSONDecodeError is a ValueError
-        load_profiles(path, [])
+        load_profiles(path)
 
 
 @pytest.mark.parametrize('profile', [{}, {'name': ''}, {'name': '   '}, {'name': 7}])
 def test_missing_or_blank_name_is_rejected(tmp_path, profile):
     with pytest.raises(ValueError):
-        load_profiles(write_profiles(tmp_path, {'profiles': [profile]}), [])
+        load_profiles(write_profiles(tmp_path, {'profiles': [profile]}))
 
 
 @pytest.mark.parametrize('second', ['RED CAR', ' Red car', 'red car  '])
@@ -143,41 +143,20 @@ def test_duplicate_names_are_rejected_case_and_whitespace_insensitively(tmp_path
     # names are stored stripped; " Red car" would otherwise merge with "Red car"
     path = write_profiles(tmp_path, {'profiles': [{'name': 'Red car'}, {'name': second}]})
     with pytest.raises(ValueError):
-        load_profiles(path, [])
+        load_profiles(path)
 
 
 @pytest.mark.parametrize('field, value', [
-    ('franchise', 1), ('features', ['red']), ('prompts', 'a red car'),
+    ('context', 1), ('features', ['red']), ('prompts', 'a red car'),
     ('reference_images', 'a.jpg'), ('prompts', ['ok', '  ']), ('prompts', [3]),
     ('reference_images', ['']),
 ])
 def test_wrong_field_types_or_blank_entries_are_rejected(tmp_path, field, value):
     path = write_profiles(tmp_path, {'profiles': [{'name': 'Red car', field: value}]})
     with pytest.raises(ValueError):
-        load_profiles(path, [])
+        load_profiles(path)
 
 
-def test_inline_profiles_split_into_name_context_and_features():
-    profiles = load_profiles(None, ['Dog', 'Red car | Vehicles', 'Lamp|Home|white shade|brass foot'])
-    assert [p['name'] for p in profiles] == ['Dog', 'Red car', 'Lamp']
-    assert profiles[0]['prompts'] == generic('Dog')
-    assert profiles[1]['prompts'] == generic('Red car (Vehicles)')
-    # only the first two "|" separate fields; the rest belongs to the features
-    assert profiles[2]['prompts'][-1] == 'An image showing white shade|brass foot, depicting Lamp (Home).'
-    assert all(p['refs'] == [] for p in profiles)
-
-
-def test_inline_profiles_are_appended_after_file_profiles(tmp_path):
-    path = write_profiles(tmp_path, {'profiles': [{'name': 'Dog'}]})
-    assert [p['name'] for p in load_profiles(path, ['Cat'])] == ['Dog', 'Cat']
-
-
-def test_inline_profile_must_not_duplicate_a_file_profile(tmp_path):
-    path = write_profiles(tmp_path, {'profiles': [{'name': ' Dog'}]})
+def test_a_file_without_profiles_is_rejected(tmp_path):
     with pytest.raises(ValueError):
-        load_profiles(path, ['dog'])
-
-
-def test_no_profiles_at_all_is_rejected():
-    with pytest.raises(ValueError):
-        load_profiles(None, [])
+        load_profiles(write_profiles(tmp_path, {'profiles': []}))

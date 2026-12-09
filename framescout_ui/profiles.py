@@ -234,10 +234,10 @@ def show_profiles(profiles, profiles_version, profiles_shown, active):
         st.session_state.pop('delete_pending', None)
     for index, p in enumerate(profiles):
         # the separator only between the name and a context
-        with st.expander(p['name'] + (f"  ·  {p['franchise']}" if p.get('franchise') else '')):
+        with st.expander(p['name'] + (f"  ·  {p['context']}" if p.get('context') else '')):
             with st.form(f'edit_{index}_{saves}'):
                 edit_name = st.text_input(LABEL_NAME, value=p['name'])
-                franchise = st.text_input(LABEL_CONTEXT, value=p.get('franchise', ''))
+                context = st.text_input(LABEL_CONTEXT, value=p.get('context', ''))
                 features = st.text_area(LABEL_FEATURES, value=p.get('features', ''))
                 prompts = st.text_area(LABEL_PROMPTS, value='\n'.join(p.get('prompts', [])))
                 st.caption('Existing reference images: ' + (', '.join(p.get('reference_images', [])) or 'none'))
@@ -253,7 +253,7 @@ def show_profiles(profiles, profiles_version, profiles_shown, active):
                 else:
                     def edited(refs, index=index, p=p):
                         # {**p, ...} keeps keys the form does not edit
-                        return profiles[:index] + [{**p, 'name': edit_name, 'franchise': franchise.strip(),
+                        return profiles[:index] + [{**p, 'name': edit_name, 'context': context.strip(),
                                 'features': features.strip(), 'reference_images': refs,
                                 'prompts': [x.strip() for x in prompts.splitlines() if x.strip()]}] + profiles[index+1:]
                     others = profiles[:index] + profiles[index+1:]
@@ -297,7 +297,7 @@ def show_profiles(profiles, profiles_version, profiles_shown, active):
     form_id = st.session_state.setdefault('new_profile_form', 0)
     with st.form('new_profile'):
         name = st.text_input(LABEL_NAME + ' *', placeholder='e.g. red car, golden retriever, mountain landscape', key=f'new_name_{form_id}')
-        franchise = st.text_input(LABEL_CONTEXT, placeholder='e.g. vehicles, pets, nature', key=f'new_context_{form_id}')
+        context = st.text_input(LABEL_CONTEXT, placeholder='e.g. vehicles, pets, nature', key=f'new_context_{form_id}')
         features = st.text_area(LABEL_FEATURES, placeholder='red bodywork, black roof, parked on a street', key=f'new_features_{form_id}')
         prompts = st.text_area(LABEL_PROMPTS, key=f'new_prompts_{form_id}')
         uploads = st.file_uploader('Reference images (optional)', type=upload_types(), accept_multiple_files=True, key=f'new_refs_{form_id}')
@@ -308,7 +308,7 @@ def show_profiles(profiles, profiles_version, profiles_shown, active):
             st.error('Please enter a unique name.')
         else:
             def added(refs):
-                return profiles + [{'name':name, 'franchise':franchise.strip(), 'features':features.strip(),
+                return profiles + [{'name':name, 'context':context.strip(), 'features':features.strip(),
                                     'prompts':[x.strip() for x in prompts.splitlines() if x.strip()], 'reference_images':refs}]
             if store(added, uploads or [], name, profiles, profiles_shown=profiles_shown):
                 st.session_state.new_profile_form = form_id + 1

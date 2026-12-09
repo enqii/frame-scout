@@ -346,7 +346,7 @@ def test_pool_adds_the_rankings_of_further_reference_weights(collection, tmp_pat
 
 def test_pool_takes_context_and_features_from_the_profiles_file(collection, tmp_path):
     profiles = tmp_path / 'profiles.json'
-    profiles.write_text(json.dumps({'profiles': [{'name': 'Car', 'franchise': 'Vehicles', 'features': 'red'}]}),
+    profiles.write_text(json.dumps({'profiles': [{'name': 'Car', 'context': 'Vehicles', 'features': 'red'}]}),
                         encoding='utf-8')
     collection.save_config([str(tmp_path)], str(profiles))
     write_model_scores(collection, DEFAULT_MODEL, [0.9, 0.8, 0.1, 0.2, 0.3])
@@ -443,7 +443,7 @@ def test_labels_no_model_run_scored_are_warned_about(collection, capsys):
 def test_labels_made_for_another_motif_are_warned_about(collection, tmp_path, capsys):
     # the same profile name with another context, features or reference images
     profiles = tmp_path / 'profiles.json'
-    profiles.write_text(json.dumps({'profiles': [{'name': 'Car', 'franchise': 'Vehicles', 'features': 'red'}]}),
+    profiles.write_text(json.dumps({'profiles': [{'name': 'Car', 'context': 'Vehicles', 'features': 'red'}]}),
                         encoding='utf-8')
     collection.save_config([str(tmp_path)], str(profiles))
     write_model_scores(collection, DEFAULT_MODEL, [0.9, 0.8, 0.1, 0.2, 0.0])
@@ -462,7 +462,7 @@ def test_labels_made_for_another_motif_are_warned_about(collection, tmp_path, ca
     [unreadable] = ev.motif_warnings(collection, collection.scores(), None)
     assert 'cannot be read' in unreadable
     # a profile renamed or removed in the profiles file has no known motif: nothing compared
-    profiles.write_text(json.dumps({'profiles': [{'name': 'Truck', 'franchise': 'Vehicles'}]}), encoding='utf-8')
+    profiles.write_text(json.dumps({'profiles': [{'name': 'Truck', 'context': 'Vehicles'}]}), encoding='utf-8')
     assert ev.current_motifs(collection, collection.scores()) == {}
     assert ev.motif_warnings(collection, collection.scores(), {'Car': motif('Vehicles', 'blue', [])}) == []
 
@@ -553,7 +553,7 @@ def test_a_label_is_saved_right_away_and_can_be_cleared(session, collection):
 def test_a_label_records_the_motif_the_page_shows(session, collection, tmp_path):
     # the motif of the pool; a profile changed after pool is warned about before labelling
     profiles = tmp_path / 'profiles.json'
-    profiles.write_text(json.dumps({'profiles': [{'name': 'Dog', 'franchise': 'Animals', 'features': 'brown'}]}),
+    profiles.write_text(json.dumps({'profiles': [{'name': 'Dog', 'context': 'Animals', 'features': 'brown'}]}),
                         encoding='utf-8')
     collection.save_config([str(tmp_path)], str(profiles))
     assert ev.main(['pool', 'cosplay', '--dir', str(collection.root.parent), '--depth', '3']) == 0
@@ -564,7 +564,7 @@ def test_a_label_records_the_motif_the_page_shows(session, collection, tmp_path)
                        json.dumps({'profile': index, 'photo': 0, 'value': True}).encode())
     assert read_label_file(collection.labels_file)[1] == {
         'Dog': motif('Animals', 'brown', [str(collection.root / 'dog.jpg')])}
-    profiles.write_text(json.dumps({'profiles': [{'name': 'Dog', 'franchise': 'Animals', 'features': 'black'}]}),
+    profiles.write_text(json.dumps({'profiles': [{'name': 'Dog', 'context': 'Animals', 'features': 'black'}]}),
                         encoding='utf-8')
     [warning] = ev.LabelSession(collection).warnings
     assert 'Dog' in warning and 'features' in warning and 'pool cosplay' in warning

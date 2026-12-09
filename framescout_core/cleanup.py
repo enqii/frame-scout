@@ -47,8 +47,8 @@ CLEANUP_DEFAULTS = {'temp_thumbnails': True, 'galleries': True, 'thumbnails': Tr
 # stat on a disconnected network share can hang much longer
 ROOT_TIMEOUT = 5.0
 NEVER_DELETED = frozenset({MARKS_FILE, MARKS_BACKUP, MARKS_FILE + '.lock', RUN_LOCK, RUN_STATUS, RESULTS_FILE,
-                           CACHE_FILE, SETTINGS_FILE, SETTINGS_FILE + '.lock', 'profiles.json', 'profiles.json.bak',
-                           'profiles.json.lock'})
+                           CACHE_FILE, SETTINGS_FILE, SETTINGS_FILE + '.bak', SETTINGS_FILE + '.lock', 'profiles.json',
+                           'profiles.json.bak', 'profiles.json.lock'})
 # seconds clean_up waits for the run lock of the results folder
 CLEANUP_LOCK_TIMEOUT = 1.0
 # the temporary file of ensure_thumbnail (tempfile.mkstemp: <name>.<random>.jpg); a stop

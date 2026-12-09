@@ -109,7 +109,7 @@ def test_a_failed_copy_leaves_neither_target_nor_temporary_file(tmp_path, monkey
 
 
 def test_the_shipped_example_loads_and_is_general_purpose():
-    profiles = load_profiles(EXAMPLE, [])
+    profiles = load_profiles(EXAMPLE)
     assert [p['name'] for p in profiles] == [
         'Red car', 'Golden retriever', 'Mountain landscape', 'Bicycle', 'Birthday cake',
         'Person with umbrella']

@@ -31,7 +31,7 @@ def test_quick_profile_uses_the_generated_prompts_of_a_profile_with_that_name():
 
 
 def test_quick_profile_joins_white_space_and_keeps_a_bar():
-    # no "NAME|CONTEXT|FEATURES" split as for --character: the text is searched as typed
+    # no split at "|": the text is searched as typed
     profile = quick_profile('  a dog |\n on the  beach ')
     assert profile['name'] == 'a dog | on the beach'
     assert profile['prompts'][0] == 'A photograph of a dog | on the beach.'
@@ -187,8 +187,6 @@ def test_like_profile_has_no_text_and_names_the_photo_and_its_part():
 def test_like_crop_finds_the_part_shown_on_the_card():
     assert like_crop(['Full image', 'Person 1', 'Person 3'], 'Person 3') == 2
     assert like_crop(['Full image', 'Person 1'], FULL_IMAGE_LABEL) == 0
-    # rows of older versions carry the German label of the whole photo
-    assert like_crop(['Gesamtbild', 'Person 1'], FULL_IMAGE_LABEL) == 0
 
 
 def test_like_crop_refuses_a_part_the_photo_has_not():
