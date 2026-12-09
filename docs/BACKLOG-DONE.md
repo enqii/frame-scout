@@ -164,6 +164,7 @@ have their own IDs in `docs/BACKLOG.md`. The roadmap lines of finished work are 
 - [x] **I57 – Remove the own uninstaller (F56 (2))** – done 2026-12-08, [PR #167](https://github.com/enqii/frame-scout/pull/167)
 - [x] **I59 – Back up `profiles.json` only when a fast-forward touches it** – done 2026-12-08, [PR #168](https://github.com/enqii/frame-scout/pull/168)
 - [x] **I60 – Raise the `filelock` pin to 4.3.3 (Dependabot alerts 1–9)** – done 2026-12-08, [PR #169](https://github.com/enqii/frame-scout/pull/169)
+- [x] **I43 – Drop legacy names with one migration (simplification, breaking)** – done 2026-12-09, [PR #171](https://github.com/enqii/frame-scout/pull/171)
 
 ### Features (from [docs/IDEAS.md](IDEAS.md))
 

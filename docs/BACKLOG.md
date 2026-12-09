@@ -267,20 +267,6 @@ analysis from 2026-10-20 (state v1.1), extended by every pull request since. IDs
       unpacked size of the CUDA build of PyTorch and pip's peak space use are not measured;
       `TORCH_INSTALL_SPACE['cuda']` (3 GB download, 6 GB installed) is an estimate. Measure on
       the home PC and correct it; could go into the rest of I11. Found in F3 (PR #64).
-- [ ] `ready` **I43 – Drop legacy names with one migration (simplification, breaking):** the prototype
-      has no release yet but carries compatibility code for its own earlier states: the crop
-      label `Gesamtbild` in old cache rows, the thumbnail folder `results/vorschaubilder/`,
-      the profile field `franchise` (meaning "Context / origin"), the CLI option
-      `--character` and `LEGACY_PHOTO_FOLDER` in the settings. Migrate the user's files once
-      (with a backup, as the profile conversion does), rename, and remove the compatibility
-      paths; best together with the first release `v1.1.0` as the cut. Breaking change of the
-      `profiles.json` schema and the CLI (hold point): decide per name. Found on 2026-11-12 in
-      a simplification review.
-      Triage 2026-11-15: stays open; better together with the release v1.1.0. **Question:** per name, migrate or keep.
-      Triage 2026-11-17: stays open; reviewed together with the feature list of F56.
-      Decided 2026-11-17: all five names are migrated once and removed (roadmap P59); the
-      `!` commit and the `BREAKING CHANGE:` footer mark the break. The cleanup no longer looks
-      at `vorschaubilder/` (P56, PR #166): the migration moves or deletes that folder itself.
 - [ ] `parked` **I46 – One place for dependencies: `pyproject.toml` with a lock file (simplification):**
       versions live in `requirements/requirements.txt`, `requirements-dev.txt`,
       `constraints.txt`, as constants in `framescout_core/torch_build.py` and

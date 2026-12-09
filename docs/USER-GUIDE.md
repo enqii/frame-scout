@@ -29,6 +29,13 @@ another version's folder), `Install-FrameScout.bat` and `Start-FrameScout.bat` s
 you to do just that. The file name changes once per release, so the check does not tell a
 release and the downloads of the main branch until the next release apart.
 
+Files of version 1.7 or earlier are converted once to the current names: the app converts
+`profiles.json` and `settings.json` at its first start and keeps the previous files as
+`profiles.json.bak` and `settings.json.bak`; the first search converts `results` (the
+analysis cache and the old thumbnail folder `vorschaubilder`, whose galleries lose their
+pictures until their next search). A profiles file you pass to the engine yourself
+(`--profiles`) is not converted: rename `"franchise"` to `"context"` in it.
+
 ### Checking the installation
 
 If the app does not start or a search fails after a Windows update, a moved or copied
@@ -535,7 +542,7 @@ deleted folder, or of a folder whose photos were all moved or deleted (see the t
 |---|---|---|
 | Temporary thumbnail files | yes | Left by a search stopped while writing the galleries |
 | Galleries of renamed or deleted profiles | yes | HTML galleries that belong neither to a current profile nor to the last search |
-| Thumbnails no gallery shows | yes | Thumbnails neither the last search nor a kept gallery shows (the folder `vorschaubilder` of older versions is left as it is) |
+| Thumbnails no gallery shows | yes | Thumbnails neither the last search nor a kept gallery shows |
 | Cache entries of unbound photos | no | Analyses of photos no longer at their path. A photo is checked only if its drive or network share can be reached and its folder still exists and is not empty. A disconnected drive or an unmounted share leaves the folder missing or empty, so its photos are not checked, and a note counts them (connect the drive and scan again). A renamed, deleted or emptied folder looks the same, so the analyses of its photos are not offered; if they are gone for good, put any file into that folder (create it again if needed) and scan again. If a drive letter now belongs to another disk, or a mount point of an unmounted drive on Linux/macOS still holds a file, the photos of that drive look unbound too (check the folders the scan lists) |
 | Marks of unbound photos | no | Your marks of photos no longer at their path (only these marks, never `marks.json` itself; checked like the cache entries) |
 | Cache entries of older versions or unknown settings | yes | Analyses of an earlier FrameScout version or of command-line-only settings |
@@ -599,7 +606,8 @@ script opened (it may keep its temporary files in `.tmp`), and any program start
 
 - **In the folder, deleted with it:** the program files, the private Python (`.python`), the
   environment (`.venv`), model weights and the pip cache (`.cache`), temporary files (`.tmp`)
-  and your own data: `profiles.json` (with `profiles.json.bak`), `settings.json`,
+  and your own data: `profiles.json` (with `profiles.json.bak`), `settings.json` (with
+  `settings.json.bak` after a conversion),
   `references/`, `results/` (with `marks.json`), `run.log`, the evaluation labels under
   `.tmp/eval`, and the default photo folder `photos/`. To keep any of them, copy or move
   them to another place first.

@@ -35,13 +35,13 @@ After `Install-FrameScout.bat`:
 .\.venv\Scripts\python.exe framescout_check.py
 ```
 
-`--like` excludes `--profiles`, `--character`, `--quick-query` and `--scores-file`; `--like-part`
+`--like` excludes `--profiles`, `--quick-query` and `--scores-file`; `--like-part`
 (default `Full image`) needs `--like`, whose path must name the photo as the scan does (the cache
 keys photos by that path; the app passes it). A photo not analyzed with the current settings exits with code 2.
 
 `--analyze-only` (F18) analyzes the photos like the analysis of a search and returns 0 before scoring
 and export, so `results.json`, galleries, thumbnails and the quick folder stay as they are. It refuses
-`--profiles`, `--character`, `--quick-query`, `--like` and `--scores-file` (usage error); `--top` and
+`--profiles`, `--quick-query`, `--like` and `--scores-file` (usage error); `--top` and
 `--reference-weight` are accepted and ignored. Its status file carries `"analyze_only": true`.
 
 `framescout_check.py` (F15) prints one line per check and a "Fix:" line per problem. Exit

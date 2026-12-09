@@ -5,7 +5,7 @@ FrameScout is a **local, general-purpose AI image search** tool for large folder
 
 ## Language
 - **Project language is English** for everything in the repository and on GitHub: code, identifiers, code comments, UI, generated outputs, docs, commit messages, PR titles/descriptions, review comments and skills. CLIP prompts are English anyway.
-- UI strings, the HTML gallery, engine log/error messages and the `.bat` messages are English since I7. Remaining German names, kept for compatibility: the legacy crop label `Gesamtbild` in old cache rows (shown as "Full image" via `framescout_core.thumbnails.crop_label`) and the thumbnail folder `results/vorschaubilder/` of older runs (no longer written; new runs use `results/thumbnails/`).
+- UI strings, the HTML gallery, engine log/error messages and the `.bat` messages are English since I7. Old names of the user's files (`Gesamtbild`, `vorschaubilder/`, `franchise`, `photo_folder`) appear only in `framescout_core.migration`, which converts them once.
 - Chat with the user may be in German.
 
 ## Status
@@ -22,7 +22,6 @@ Current baseline: **v1.1, prototype**, with a Streamlit frontend and a separate 
 - `torch`/`torchvision` pins in `requirements/requirements.txt` and `requirements/constraints.txt` must equal `framescout_core.torch_build.TORCH_VERSION`/`TORCHVISION_VERSION` (a test checks both).
 - CI installs only `requirements/requirements-dev.txt` and fails if torch is installed: tests must not need torch, Pillow or model downloads.
 - `profiles.json` and `settings.json` are the user's files: never replace an unreadable file, never commit them; `framescout_core.profiles.create_from_example` never overwrites.
-- `franchise` in profiles is a legacy field name meaning "Context / origin"; the CLI option `--character` is legacy too – keep backward compatibility.
 - Scores are relative search heuristics, never certainty or identification.
 
 ## How to run (Windows)

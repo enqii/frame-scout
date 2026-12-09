@@ -40,6 +40,9 @@ call the app production-ready.
   similar" (real CLIP vectors), "Clean up storage" with entries in every category and their
   deletion, a search of 6,150 photos (about 5 min, 0 errors) with reload, second tab and time
   estimate, the header at 420–1280 px (emulated widths) and the tooltips of the results toolbar.
+- The conversion of earlier names (I43) on Linux (WSL2): the app (`AppTest`) with an old
+  `profiles.json` and `settings.json`, and the engine's "Find similar" (`--like`, no model) on a
+  cache with only `Gesamtbild` rows and a `vorschaubilder/` folder.
 
 **Not runtime-tested**
 - A fresh `Install-FrameScout.bat` with PyTorch on it, `cuda`/`cu126` installs, other or several
@@ -198,13 +201,14 @@ are pinned in `tests/test_signature.py`.
   means so "Clean up storage" can tell old settings from other models. The features table is
   unchanged, so older versions read the same file.
 - Rows of other signatures are **never deleted automatically**, only by the user's cleanup (E7/E11).
+- `PRAGMA user_version` 1 marks a cache whose crop labels are converted (see "Conversion of
+  earlier names"); the crop labels (`Full image`, `Person <n>`) are stored and shown as they are.
   A renamed or moved photo is a new photo; its old row and mark stay until cleaned up (E8).
 
 ### Outputs
 
 One ranked gallery `<slug>.html` per profile (`profile_slugs`: ASCII transliteration, `-2`, `-3` on
-collisions), JPEG thumbnails in `results/thumbnails/` (older runs: `results/vorschaubilder/`, no
-longer written) and `file://` links to the originals. A photo whose thumbnail fails is skipped and
+collisions), JPEG thumbnails in `results/thumbnails/` and `file://` links to the originals. A photo whose thumbnail fails is skipped and
 lower ranks fill up to `--top`, so ranks are contiguous (E6/E12). An exported HTML file alone
 embeds no thumbnails: keep the output folder intact.
 
@@ -250,13 +254,12 @@ All of these are user data: never replace an unreadable file, never commit them.
 ### `profiles.json`
 
 ```json
-{"profiles": [{"name": "Red car", "franchise": "Vehicles",
+{"profiles": [{"name": "Red car", "context": "Vehicles",
                "features": "red bodywork, four wheels", "reference_images": [], "prompts": []}]}
 ```
 
-`franchise` is a legacy field name for the optional **Context / origin** (the CLI option
-`--character` is legacy too: keep backward compatibility). Reference paths are relative to the
-profile file's folder. The file is gitignored; the app creates it from `assets/profiles.example.json`
+`context` is the optional **Context / origin** (`franchise` before I43). Reference paths are
+relative to the profile file's folder. The file is gitignored; the app creates it from `assets/profiles.example.json`
 with `create_from_example`, which never overwrites. Every save keeps the previous file as
 `profiles.json.bak` (one generation; more: A30) under `profiles.json.lock`. The app reads it
 with its version on every rerun and a save is refused (`ProfilesChangedError`) if the file
@@ -270,8 +273,7 @@ removes the old names.
 
 In the project folder, gitignored. Only values that differ from the defaults are written
 (`default_settings`; the default photo folder therefore follows a moved project); unknown keys
-are kept; keys follow the CLI options: `photo_folders` (list; the legacy single `photo_folder` is
-read as a list of one and never written again), `device` (`auto|cpu|cuda`), `batch_size`,
+are kept; keys follow the CLI options: `photo_folders` (list), `device` (`auto|cpu|cuda`), `batch_size`,
 `low_priority`, `top`, `person_detection`, `max_persons`, `person_confidence`,
 `reference_weight`, `model`, `export_separator` (`comma|semicolon`, the CSV export's column
 separator, not an AI setting, F9) and `copy_folders` ({profile name: folder}, A17). `read_settings`
@@ -305,6 +307,28 @@ never replaces a file and refuses targets inside a photo folder. The mark colors
 Streamlit internals (`MARK_STYLE_STREAMLIT`: `tests/test_marks.py` fails when
 `requirements/constraints.txt` pins another Streamlit; re-check the selectors then).
 
+### Conversion of earlier names (I43)
+
+The code reads only the current names; `framescout_core.migration` converts the files of
+earlier versions once, and the old path is not read again:
+
+- `migrate_user_files` (the app, once per process before it reads them,
+  `framescout_ui.common.convert_user_files`): in `profiles.json` the field `franchise` becomes
+  `context` (a profile with both keeps both), in `settings.json` the single `photo_folder` becomes
+  `photo_folders` (a saved list wins; a non-string is dropped). A changed file is first copied to
+  `<name>.bak` under its save lock; a current, missing or unreadable file is not touched (no
+  lock); a failure is logged to the console and retried at the next start.
+- `migrate_results` (the engine, under the run lock, right after `prepare_cache`): the crop label
+  `Gesamtbild` becomes `Full image` in one transaction, then `PRAGMA user_version = 1`; no file
+  backup (the cache is large and the transaction is all or nothing). The thumbnails of
+  `results/vorschaubilder/` move into `results/thumbnails/` (one of the same name there is kept),
+  then the folder is removed; anything else in it stays and is logged.
+
+Known limits: a profiles file the app does not own (a CLI `--profiles` file elsewhere, an
+evaluation collection's) is not converted, so its `franchise` is an unknown key and the context
+is not used until it is renamed by hand; galleries that link `vorschaubilder/` lose their pictures
+until their next search; an older FrameScout version reads `context` as an unknown key.
+
 ### `results/` contents
 
 `cache.sqlite3`, `thumbnails/`, `quick/`, `results.json`, galleries, `marks.json*`, `exports/`
@@ -313,7 +337,7 @@ Streamlit internals (`MARK_STYLE_STREAMLIT`: `tests/test_marks.py` fails when
 the project folder: `settings.json`, `profiles.json`, `photos/`, `references/`, `run.log`,
 `.cache/`, `.tmp/` (including `.tmp/eval/` of the evaluation tool), `.venv/`, `.python/`.
 `NEVER_DELETED` lists the files of the results folder that no cleanup may remove (e.g.
-`marks.json`, its `.bak` and lock files, `profiles.json.lock`).
+`marks.json`, its `.bak` and lock files, `profiles.json.lock`, `settings.json.bak`).
 
 ### Run lock and status file (A4/A5)
 
@@ -351,8 +375,7 @@ cache rows, marks, references and galleries. All deletes are permanent. Rules to
 - Categories (`CLEANUP_CATEGORIES`): temporary thumbnails, orphaned galleries (identified by
   `GALLERY_MARKER`; other HTML stays), unlinked thumbnails, cache rows of old settings, other
   settings and other models, references no profile uses, and the opt-in ones (default off):
-  cache rows and marks of unbound photos, damaged files set aside. The legacy thumbnail folder
-  `results/vorschaubilder/` is in no category.
+  cache rows and marks of unbound photos, damaged files set aside.
   `results/quick/` and `results/exports/` are in no category.
 - "Unbound" means the photo no longer exists at its path, anywhere. The existence check
   (`cleanup._PathCheck`, simple rule since I44) probes each drive or share root once in a thread
