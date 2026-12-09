@@ -201,9 +201,9 @@ are pinned in `tests/test_signature.py`.
   means so "Clean up storage" can tell old settings from other models. The features table is
   unchanged, so older versions read the same file.
 - Rows of other signatures are **never deleted automatically**, only by the user's cleanup (E7/E11).
+  A renamed or moved photo is a new photo; its old row and mark stay until cleaned up (E8).
 - `PRAGMA user_version` 1 marks a cache whose crop labels are converted (see "Conversion of
   earlier names"); the crop labels (`Full image`, `Person <n>`) are stored and shown as they are.
-  A renamed or moved photo is a new photo; its old row and mark stay until cleaned up (E8).
 
 ### Outputs
 
@@ -314,15 +314,20 @@ earlier versions once, and the old path is not read again:
 
 - `migrate_user_files` (the app, once per process before it reads them,
   `framescout_ui.common.convert_user_files`): in `profiles.json` the field `franchise` becomes
-  `context` (a profile with both keeps both), in `settings.json` the single `photo_folder` becomes
-  `photo_folders` (a saved list wins; a non-string is dropped). A changed file is first copied to
-  `<name>.bak` under its save lock; a current, missing or unreadable file is not touched (no
-  lock); a failure is logged to the console and retried at the next start.
+  `context` (a profile with both filled keeps both; an empty `context`, which the edit form writes
+  for a profile read with only `franchise`, takes the old value), in `settings.json` the single
+  `photo_folder` becomes `photo_folders` (a saved list wins; a non-string is dropped). A changed
+  file is first copied to `<name>.bak` under its save lock; a current, missing or unreadable file
+  is not touched (no lock); the check reads with retries like every read of these files; a
+  failure is logged to the console and retried at the next start.
 - `migrate_results` (the engine, under the run lock, right after `prepare_cache`): the crop label
   `Gesamtbild` becomes `Full image` in one transaction, then `PRAGMA user_version = 1`; no file
-  backup (the cache is large and the transaction is all or nothing). The thumbnails of
+  backup (the cache is large and the transaction is all or nothing). A cache the update cannot
+  read (a damaged page) is rolled back, logged and tried again at the next run, so the search
+  still leaves out only the photos whose rows cannot be read. The thumbnails of
   `results/vorschaubilder/` move into `results/thumbnails/` (one of the same name there is kept),
-  then the folder is removed; anything else in it stays and is logged.
+  then the folder is removed; anything else in it stays and is logged (in every run, until it is
+  removed by hand).
 
 Known limits: a profiles file the app does not own (a CLI `--profiles` file elsewhere, an
 evaluation collection's) is not converted, so its `franchise` is an unknown key and the context
