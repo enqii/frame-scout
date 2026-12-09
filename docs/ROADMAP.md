@@ -39,9 +39,10 @@ done are in [docs/ROADMAP-DONE.md](ROADMAP-DONE.md).
       scan (F57 A, B; kind `code`) (done 2026-12-08 in PR #170)
 
 ### P59 – Drop the legacy names (added 2026-11-17)
-- [ ] One migration with a backup, then remove `Gesamtbild`, `results/vorschaubilder/`,
+- [x] One migration with a backup, then remove `Gesamtbild`, `results/vorschaubilder/`,
       `LEGACY_PHOTO_FOLDER`, the profile field `franchise` and the CLI option `--character`
       (I43; kind `code-risky`; breaking: `profiles.json` schema and CLI, decided 2026-11-17)
+      (done 2026-12-09 in PR #171)
 
 ### P4b – Search models (evaluate at home first; paused by user decision 2026-10-27)
 - [ ] Evaluate the offered search models and trim the list (E32; the user labels a new
