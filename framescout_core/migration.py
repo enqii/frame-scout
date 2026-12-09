@@ -10,6 +10,7 @@ up as <name>.bak first; the engine converts its output folder under its run lock
 """
 import json
 import os
+import sqlite3
 
 from ._common import _json_object, _previous_content, _update_locked
 from .cleanup import THUMBNAILS_DIR
@@ -102,16 +103,24 @@ def migrate_results(con, output, log):
 
     Called by the engine with the run lock of output held. The crop labels are converted in
     one transaction and the cache is marked (PRAGMA user_version), so later runs do not look
-    at the rows again. The thumbnails of the old folder are moved into the thumbnails folder
+    at the rows again; a cache that cannot be converted (e.g. a damaged page) is logged and
+    left unmarked. The thumbnails of the old folder are moved into the thumbnails folder
     (one of the same name there is kept: same name, same photo), then the old folder is
     removed; anything else in it stays and is logged. Galleries of the old folder's time lose
     their pictures until their next search.
     """
     if con.execute('PRAGMA user_version').fetchone()[0] < CACHE_VERSION:
         old, new = json.dumps(OLD_FULL_IMAGE_LABEL), json.dumps(FULL_IMAGE_LABEL)
-        con.execute('UPDATE features SET labels = replace(labels, ?, ?) WHERE instr(labels, ?)', (old, new, old))
-        con.execute(f'PRAGMA user_version = {CACHE_VERSION}')
-        con.commit()
+        try:
+            con.execute('UPDATE features SET labels = replace(labels, ?, ?) WHERE instr(labels, ?)', (old, new, old))
+            con.execute(f'PRAGMA user_version = {CACHE_VERSION}')
+            con.commit()
+        except sqlite3.DatabaseError as exc:
+            # the update reads every row: a damaged page must not fail every run, since the
+            # search leaves out only the photos whose rows cannot be read; the next run tries again
+            con.rollback()
+            log(f'The crop labels of the cache could not be converted from an earlier version '
+                f'(try "Check cache"): {exc}')
     folder = output / OLD_THUMBNAILS_DIR
     if not folder.is_dir():
         return
