@@ -123,6 +123,32 @@ def test_the_german_crop_label_of_the_cache_becomes_the_english_one_once(tmp_pat
     con.close()
 
 
+class DamagedCache:
+    """A cache connection whose update of the crop labels hits a damaged page."""
+
+    def __init__(self, con):
+        self.con = con
+
+    def execute(self, sql, *args):
+        if sql.startswith('UPDATE'):
+            raise sqlite3.DatabaseError('database disk image is malformed')
+        return self.con.execute(sql, *args)
+
+    def __getattr__(self, name):
+        return getattr(self.con, name)
+
+
+def test_a_cache_whose_labels_cannot_be_converted_is_logged_and_tried_again(tmp_path):
+    # the search leaves out only the photos whose rows cannot be read; the conversion must not fail it
+    con = cache_with(tmp_path, [('a.jpg', ['Gesamtbild'])])
+    log = []
+    migrate_results(DamagedCache(con), tmp_path, log.append)
+    assert len(log) == 1 and con.execute('PRAGMA user_version').fetchone()[0] == 0
+    migrate_results(con, tmp_path, print)
+    assert labels_of(con) == {'a.jpg': ['Full image']}
+    con.close()
+
+
 def test_the_old_thumbnail_folder_is_moved_into_the_thumbnails(tmp_path):
     con = cache_with(tmp_path, [])
     old, thumbs = tmp_path / 'vorschaubilder', tmp_path / 'thumbnails'
