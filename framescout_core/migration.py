@@ -33,16 +33,24 @@ def _renamed(entry, old, new):
 def _profiles_update(document):
     """The converted profiles document, or None if it has nothing to convert.
 
-    A profile that has both names keeps both: the old one stays an unknown key, so nothing is lost.
+    A profile whose context is missing or blank gets the old field as its context: the app's
+    edit form writes an empty context next to the old field of a profile it read before the
+    conversion (e.g. from a restored backup). A profile with both names filled keeps both:
+    the old one stays an unknown key, so nothing is lost.
     """
     def old(entry):
-        return isinstance(entry, dict) and OLD_CONTEXT in entry and CONTEXT not in entry
+        if not isinstance(entry, dict) or OLD_CONTEXT not in entry:
+            return False
+        context = entry.get(CONTEXT, '')
+        return isinstance(context, str) and not context.strip()
+
+    def converted(entry):
+        return _renamed({key: value for key, value in entry.items() if key != CONTEXT}, OLD_CONTEXT, CONTEXT)
 
     entries = document.get('profiles')
     if not isinstance(entries, list) or not any(old(entry) for entry in entries):
         return None
-    return {**document, 'profiles': [_renamed(entry, OLD_CONTEXT, CONTEXT) if old(entry) else entry
-                                     for entry in entries]}
+    return {**document, 'profiles': [converted(entry) if old(entry) else entry for entry in entries]}
 
 
 def _settings_update(document):

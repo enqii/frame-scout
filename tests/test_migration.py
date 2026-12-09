@@ -33,12 +33,22 @@ def test_the_context_of_a_profile_gets_its_new_name_and_the_file_a_backup(tmp_pa
     assert len(log) == 1
 
 
-def test_a_profile_with_both_names_is_left_as_it_is(tmp_path):
+def test_a_profile_with_both_names_filled_is_left_as_it_is(tmp_path):
     entry = {'name': 'Red car', 'franchise': 'Vehicles', 'context': 'Cars'}
     profiles = write(tmp_path / 'profiles.json', {'profiles': [entry]})
     before = profiles.read_bytes()
     migrate_user_files(profiles, tmp_path / 'settings.json', print)
     assert profiles.read_bytes() == before and not (tmp_path / 'profiles.json.bak').exists()
+
+
+@pytest.mark.parametrize('context', ['', '  '])
+def test_an_empty_context_next_to_the_old_field_gets_its_value(tmp_path, context):
+    # the app's edit form writes an empty context next to the old field of a profile it read
+    # before the conversion, e.g. from a restored profiles.json.bak
+    profiles = write(tmp_path / 'profiles.json', {'profiles': [
+        {'name': 'Red car', 'franchise': 'Vehicles', 'context': context, 'features': 'red paint'}]})
+    migrate_user_files(profiles, tmp_path / 'settings.json', print)
+    assert stored(profiles) == {'profiles': [{'name': 'Red car', 'context': 'Vehicles', 'features': 'red paint'}]}
 
 
 @pytest.mark.parametrize('old, expected', [
