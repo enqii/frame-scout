@@ -34,6 +34,7 @@ def test_the_app_only_ever_uses_the_local_address():
     assert args[args.index('--server.port') + 1] == '8504'
     assert args[args.index('--server.headless') + 1] == 'false'
     assert args[args.index('--browser.gatherUsageStats') + 1] == 'false'
+    assert args[args.index('--server.showEmailPrompt') + 1] == 'false'
 
 
 def test_the_ports_are_8501_and_the_next_nine():

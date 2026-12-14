@@ -42,9 +42,14 @@ def app_url(port):
 
 
 def streamlit_args(script, port):
-    """The arguments of "streamlit" that run the app script on port of 127.0.0.1 and open the browser."""
+    """The arguments of "streamlit" that run the app script on port of 127.0.0.1 and open the browser.
+
+    Without the e-mail prompt Streamlit neither waits for Enter on the first start nor writes
+    ~/.streamlit/credentials.toml, so the app writes nothing outside its folder.
+    """
     return ['run', str(script), '--server.address', APP_HOST, '--server.port', str(port),
-            '--server.headless', 'false', '--browser.gatherUsageStats', 'false']
+            '--server.headless', 'false', '--browser.gatherUsageStats', 'false',
+            '--server.showEmailPrompt', 'false']
 
 
 def port_answers(port):
