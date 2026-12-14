@@ -16,7 +16,7 @@ from framescout_core.app_state import (APP_TABS, PAGE_STYLE, RESULTS_TAB, STATE_
 from framescout_core.cleanup import cleanup_running, count_text
 from framescout_core.models import MODELS
 from framescout_core.paths import EXAMPLE_PROFILES_FILE
-from framescout_core.photos import distinct_folders, join_scans, remembered_scans, skipped_lines
+from framescout_core.photos import broad_folders, distinct_folders, join_scans, remembered_scans, skipped_lines
 from framescout_core.profiles import create_from_example, read_profiles_versioned
 from framescout_core.quick import QUICK_DIR, QUICK_QUERY_MAX
 from framescout_core.results import RESULTS_FILE
@@ -182,11 +182,19 @@ with search_tab:
         st.caption(plain(start_blocked))  # show_status below shows what runs
     elif start_blocked:
         st.warning(plain(start_blocked))
+    # a listed folder that is a whole drive or the home folder: a search or an analysis there
+    # also analyzes program icons, browser caches and screenshots, so its start asks once
+    # per browser session and folder list (ask_broad). The quick search and "Find similar"
+    # analyze nothing and never ask
+    broad = broad_folders(existing, Path.home().resolve())
+    broad_key = tuple(map(str, broad))
+
     def start_engine(notice='run_notice', **search):
         """Start the engine with the current settings: search is profiles=..., quick_query=..., like=...
         or analyze_only=True.
 
-        notice: the session key of the note shown where the click was, if the start failed.
+        notice: the session key of the note shown where the click was, if the start failed. A
+        search with profiles or an analysis of broad folders not confirmed yet asks first.
         """
         what = 'analysis' if search.get('analyze_only') else 'search'
         if search_settings_taken_over:
@@ -195,6 +203,10 @@ with search_tab:
             st.session_state[notice] = (f'The {what} was not started: another tab or window changed these settings '
                                         'meanwhile: ' + ', '.join(search_settings_taken_over) + '. Check the settings '
                                         'shown now and start again.')
+            st.rerun()
+        if broad and (search.get('profiles') or search.get('analyze_only')) and \
+                st.session_state.get('broad_confirmed') != broad_key:
+            st.session_state.broad_ask = what
             st.rerun()
         cmd = engine_command(sys.executable, BASE / 'framescout_engine.py', search_folders, RESULTS, settings,
                              st.session_state[setting_key('device')], **search)
@@ -207,8 +219,34 @@ with search_tab:
         # kept for the next page run: the state may have changed, which reruns the page
         st.session_state[notice] = problem
         st.rerun()
-    if start:
+    # the search or analysis whose start a click on its question confirmed in the last page run
+    confirmed_start = st.session_state.pop('broad_start', None)
+
+    def confirm_broad(kind, key):
+        """The click on "Yes" of ask_broad: start the search or analysis of kind once the page runs again."""
+        st.session_state.broad_confirmed = key
+        st.session_state.broad_start = kind
+        st.session_state.pop('broad_ask', None)
+
+    def ask_broad(kind, blocked):
+        """The question of start_engine about broad folders under the button of kind ('search' or 'analysis')."""
+        if st.session_state.get('broad_ask') != kind:
+            return
+        if active or not broad:  # a run started meanwhile, or the folders changed
+            st.session_state.pop('broad_ask')
+            return
+        st.warning(plain(', '.join(broad_key) + (' is a whole drive or your home folder' if len(broad) == 1 else
+                                                 ' are whole drives or your home folder') +
+                         f'. The {kind} also analyzes program icons, browser caches and screenshots there, can take '
+                         'hours and makes the feature cache gigabytes larger. A subfolder such as your pictures '
+                         f'folder is usually enough. Start the {kind} anyway?'))
+        c1, c2 = st.columns(2)
+        c1.button(f'Yes, start the {kind}', type='primary', key=f'broad_yes_{kind}', disabled=bool(blocked),
+                  on_click=confirm_broad, args=(kind, broad_key))
+        c2.button('Cancel', key=f'broad_cancel_{kind}', on_click=st.session_state.pop, args=('broad_ask', None))
+    if start or confirmed_start == 'search':
         start_engine(profiles=PROFILES)
+    ask_broad('search', start_blocked)
     if find_similar_request:
         # the card's button may have been drawn before a search started (its fragment reruns
         # alone): never dropped without a word. Its notes are shown in the tab
@@ -281,8 +319,9 @@ with search_tab:
         st.info(analysis_text)
     if analysis_space and not active:
         st.warning(analysis_space)
-    if analyze_now:
+    if analyze_now or confirmed_start == 'analysis':
         start_engine(notice='analyze_notice', analyze_only=True)
+    ask_broad('analysis', analyze_blocked)
     show_status(active)
     st.divider()
     # one search text over the photos already analyzed, without a profile and without
