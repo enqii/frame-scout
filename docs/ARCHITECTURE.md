@@ -442,9 +442,15 @@ cache rows, marks, references and galleries. All deletes are permanent. Rules to
 - **Uninstall:** there is no uninstaller; deleting the project folder uninstalls FrameScout. The
   scripts and the app write into that folder (`.python`, `.venv`, `.cache`, `.tmp`, the user's
   files) except for what the user guide lists as staying outside it: caches written without the
-  scripts' cache variables, the folders of a user's own cache variables, and copy folders that
-  lie outside it (photo folders are only read). Streamlit runs without its e-mail prompt, so it
-  writes no `~/.streamlit/credentials.toml`.
+  scripts' cache variables, the folders of a user's own cache variables, copy folders that lie
+  outside it (photo folders are only read), and the files of Streamlit's "install agent skills"
+  card. Streamlit runs without its e-mail prompt, so it writes no
+  `~/.streamlit/credentials.toml`. It still shows that card when it finds an AI coding agent
+  (e.g. Claude Code) in the home folder: "don't ask again" writes
+  `~/.streamlit/.skills_nudge_dismissed`, and its install button writes skill folders into the
+  nearest folder with `.claude`, `.agents` or `.git` (the project folder or a parent).
+  `logger.hideWelcomeMessage` would hide the card but also the app's address in the start
+  window, which the user guide points to.
 - **Linux** (F47): `Install-`, `Start-` and `Check-FrameScout.sh` (bash, LF
   endings by `.gitattributes`, mode 100755 in git) do what their `.bat` files do, with the same
   exit codes; `tests/test_linux_scripts.py` checks the shared lines and runs them on Linux.
