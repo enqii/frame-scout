@@ -12,7 +12,6 @@ import os
 import sqlite3
 import sys
 import threading
-import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
@@ -22,7 +21,6 @@ from framescout_core.cache_check import cache_error, cache_error_message, cache_
 from framescout_core.cache_dirs import default_cache_env, detector_weights_line, open_clip_cache_dir, yolo_weights
 from framescout_core.cleanup import auto_cleanup, size_text
 from framescout_core.devices import cuda_hint, detection_options, import_detector_class
-from framescout_core.estimate import AnalysisRate, StepSpeed, gallery_thumbnails, remember_finishing, run_throughput
 from framescout_core.evaluation import scores_document, write_scores
 from framescout_core.hub import hub_go_online, import_open_clip, load_with_hub_fallback
 from framescout_core.locks import RunLock
@@ -540,10 +538,6 @@ def search(args, parser, roots, dropped, output, status, warnings):
     # folder ranks only, without the seconds (or the download) of loading YOLO
     detector = Lazy(load_detector)
 
-    # the speed of the analysis of new photos: the app's "about 25 min left" (rate) and the
-    # duration it shows before the next search with these settings (throughput)
-    speed = AnalysisRate()
-
     def finished(new=0, cached=0, failed=0):
         nonlocal fresh, reused, errors, done
         before = done
@@ -551,16 +545,8 @@ def search(args, parser, roots, dropped, output, status, warnings):
         done = fresh + reused + errors
         if progress_due(before, done, len(paths)):
             print(progress_line(done, len(paths), fresh, reused, errors), flush=True)
-        measured = {}
-        if new:
-            speed.add(fresh, time.monotonic())
-            measured['rate'] = speed.per_minute()
-            # a short run keeps the speed an earlier, longer one measured
-            throughput = run_throughput(status.state['throughput'], signature, device, speed)
-            if throughput is not None:
-                measured['throughput'] = throughput
         # the status file is written at most once a second, the last photo always
-        status.update(done=done, new=fresh, cached=reused, errors=errors, force=done == len(paths), **measured)
+        status.update(done=done, new=fresh, cached=reused, errors=errors, force=done == len(paths))
 
     def failed(path, exc):
         """Log a photo that cannot be analyzed (cache scan, decoding or storing).
@@ -617,8 +603,7 @@ def search(args, parser, roots, dropped, output, status, warnings):
         failed(item[0], exc)
 
     if not quick:
-        # thumbnails: what the galleries render at most, for the app's time left
-        status.update('analyzing', total=len(paths), thumbnails=gallery_thumbnails(len(paths), args.top, len(profiles)))
+        status.update('analyzing', total=len(paths))
         try:
             todo = to_analyze(paths)
             # Photos are decoded (and searched for persons) in threads ahead of CLIP, and the
@@ -689,8 +674,7 @@ def search(args, parser, roots, dropped, output, status, warnings):
 
     print('Scoring the photos for each search profile ...', flush=True)
     if quick:
-        # the photos it scores; thumbnails, as for an analysis, for the app's time left
-        status.update('scoring', total=len(to_score), thumbnails=gallery_thumbnails(len(to_score), args.top, 1))
+        status.update('scoring', total=len(to_score))
     else:
         status.update('scoring', total=len(paths))
         # a RAW file analyzed for its broken partner is scored and shown in its place
@@ -705,7 +689,6 @@ def search(args, parser, roots, dropped, output, status, warnings):
     # per crop the index of its closest text, kept only where a card names it: a profile with
     # several texts (not a single text or "Find similar")
     best_queries = {name: [] for name, texts in query_names.items() if len(texts) > 1}
-    scoring_started = time.monotonic()
     for number, path in enumerate(to_score, 1):
         status.update(done=number, force=number == len(to_score))
         try:
@@ -727,11 +710,6 @@ def search(args, parser, roots, dropped, output, status, warnings):
             if name in photo_visual:
                 visual_scores[name].append(photo_visual[name])
     con.close()
-    # the speed of scoring, for the time left of later searches
-    finishing = remember_finishing(status.state['finishing'], 'scoring', len(to_score),
-                                   time.monotonic() - scoring_started)
-    if finishing is not None:
-        status.update(finishing=finishing)
     if unreadable and not scored:
         # not a single row could be read (e.g. the root page of the table is damaged): the
         # search stops as for a cache that cannot be opened, and the galleries of the previous
@@ -792,10 +770,6 @@ def search(args, parser, roots, dropped, output, status, warnings):
     # skips (and logs) photos deleted or unreadable since scoring instead of aborting, each
     # photo tried and logged once per export
     skipped = SkippedPhotos(log)
-    # the speed of rendering new thumbnails (not of reused or copied ones), for the time
-    # left of later searches
-    rendering = StepSpeed()
-    render = rendering.timed(render_thumbnail)
     progress = 0
     results = []  # the content of results.json: what each gallery shows
     pages = []  # [(file name, HTML)]: published together with results.json at the end
@@ -810,7 +784,7 @@ def search(args, parser, roots, dropped, output, status, warnings):
             if progress < planned:
                 progress += 1
                 status.update(done=progress, force=progress == total_cards)
-            return skipped.thumbnail(found[1], thumbs, copy_from, render)
+            return skipped.thumbnail(found[1], thumbs, copy_from, render_thumbnail)
 
         # ranks count only the cards shown, lower-ranked photos fill up to --top
         for rank, (match, path, label), thumb_name in gallery_cards(ranked, args.top, thumbnail):
@@ -846,9 +820,6 @@ def search(args, parser, roots, dropped, output, status, warnings):
                         **({'queries': query_names[name]} if query_names[name] else {})})
     if skipped.summary():
         log(skipped.summary())
-    finishing = rendering.remember(status.state['finishing'], 'thumbnails')
-    if finishing is not None:
-        status.update(finishing=finishing)
     # results.json is published after all galleries, so the file always describes a complete
     # export; a run stopped before leaves the galleries of the previous search
     settings = {'device': device, 'batch_size': args.batch_size, 'top': args.top,

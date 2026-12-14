@@ -157,7 +157,7 @@ def sync_settings():
 
 
 def show_ai_settings(settings, seen, shown, active):
-    """The AI settings of the tab "Settings"; returns (system_info() or None, model_problem of the chosen model or None)."""
+    """The AI settings of the tab "Settings"; returns model_problem of the chosen model, or None."""
     st.subheader('AI processing')
     # imports torch: here rather than at the top, so the profile tab is drawn first
     try:
@@ -289,4 +289,4 @@ def show_ai_settings(settings, seen, shown, active):
                 st.success(text)
             else:
                 st.info(text)
-    return info, model_missing
+    return model_missing

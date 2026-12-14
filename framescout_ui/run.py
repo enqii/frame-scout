@@ -9,7 +9,6 @@ from framescout_core.app_state import state_line
 from framescout_core.cache_dirs import cache_paths, default_cache_env
 from framescout_core.cleanup import cleanup_running
 from framescout_core.disk_space import analyzed_paths, app_search_needs, low_space, low_space_lines
-from framescout_core.estimate import remaining_text
 from framescout_core.locks import RunLock, lock_held
 from framescout_core.models import MODELS
 from framescout_core.quick import quick_scope
@@ -259,10 +258,6 @@ def show_status(active):
         # the phase and its progress: analysis, scoring and gallery export
         fraction = status_fraction(status)
         text = status_text(status)
-        # only for a running search: a run that crashed keeps its last rate
-        left = remaining_text(status) if now_active else None
-        if left:
-            text += f' · {left}'
         if fraction is None:
             st.caption(text + (' …' if now_active else ''))
         else:
