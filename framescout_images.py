@@ -15,8 +15,7 @@ from pathlib import Path
 from PIL import Image, ImageFile, ImageOps
 
 from framescout_core.names import RAW_EXT
-from framescout_core.photos import (TruncatedImageError, available_decoders, jpeg_scans_missing, missing_decoder,
-                                    raw_preview_transpose, raw_preview_usable)
+from framescout_core.photos import available_decoders, missing_decoder, raw_preview_transpose, raw_preview_usable
 from framescout_core.pipeline import DRAFT_REDUCING_GAP
 
 # pillow-heif and rawpy are in requirements.txt; an older installation without them still
@@ -34,9 +33,8 @@ class _LenientUnlessStrict:
     """The value of ImageFile.LOAD_TRUNCATED_IMAGES: true, except in a thread inside _strict().
 
     Pillow (and pillow-heif) only ask for its truth value when they load an image, so a
-    partner that must decode completely can be loaded strictly while the other decoding
-    threads keep loading truncated photos as far as their data goes; tests/test_images.py
-    pins how Pillow uses it.
+    HEIF image can be loaded strictly while the other decoding threads keep loading
+    truncated JPEGs as far as their data goes; tests/test_images.py pins how Pillow uses it.
     """
 
     def __init__(self):
@@ -65,32 +63,22 @@ def _strict():
 
 Image.MAX_IMAGE_PIXELS = 160_000_000
 ImageFile.LOAD_TRUNCATED_IMAGES = _LOAD_TRUNCATED
-# the errors with which Pillow and pillow-heif reject image data they cannot decode
-_DECODE_ERRORS = (OSError, ValueError, SyntaxError, EOFError)
 # formats whose truncated images decode without any of their pixels: always loaded
 # strictly (_open); Pillow's own AVIF reader already rejects a truncated AVIF
 _STRICT_FORMATS = ('HEIF', 'AVIF')
-# the end of image marker of a JPEG, and the restart markers RST0-RST7 (_ends_only_its_marker)
-_JPEG_END = b'\xff\xd9'
-_JPEG_RESTARTS = [bytes((0xFF, 0xD0 + n)) for n in range(8)]
-# bytes appended in place of missing image data; never 0x00, since libjpeg itself fills
-# missing data with zero bits, and never 0xFF, which starts a marker
-_JPEG_FILLERS = [b'\xaa' * 256, b'\x55' * 256]
 # EXIF tag of the image orientation
 ORIENTATION = 0x0112
 THUMBNAIL_SIZE = 380
 
 
-def open_image(path, min_size=None, complete=False):
+def open_image(path, min_size=None):
     """Open path as an upright RGB image.
 
     With min_size, a JPEG is decoded at 1/2, 1/4 or 1/8 scale (Image.draft) as long as
     both edges stay at least min_size pixels long; other formats ignore it. A camera
     RAW file is read with open_raw. A JPEG whose data ends early or is damaged decodes
     with the missing part gray (LOAD_TRUNCATED_IMAGES); a truncated HEIC/HEIF raises,
-    since it would decode all black. With complete, the image must
-    decode completely (_open_complete): such a JPEG raises TruncatedImageError instead, so
-    that the engine analyzes the RAW file of its shot.
+    since it would decode all black.
     """
     suffix = Path(path).suffix.lower()
     # e.g. a HEIC reference image without pillow-heif: say why instead of a decoder error;
@@ -100,13 +88,11 @@ def open_image(path, min_size=None, complete=False):
         raise OSError(reason)
     if suffix in RAW_EXT:
         return open_raw(path, min_size)
-    if complete:
-        return _open_complete(path, min_size)
-    return _open(path, min_size)[0]
+    return _open(path, min_size)
 
 
 def _open(path, min_size=None):
-    """Return (path as an upright RGB image, whether it is a JPEG whose data ended before its end marker).
+    """Return path as an upright RGB image.
 
     A HEIF image (_STRICT_FORMATS) is always loaded strictly: pillow-heif decodes a
     truncated one all black where truncated images are allowed, which is no part of the photo.
@@ -117,80 +103,7 @@ def _open(path, min_size=None):
         if image.format in _STRICT_FORMATS:
             with _strict():
                 image.load()
-        upright = ImageOps.exif_transpose(image).convert('RGB')
-        # Pillow's JPEG reader sets _ended when the file ends before its end marker (it then
-        # pretends the marker); tests/test_images.py pins it
-        return upright, bool(getattr(image, '_ended', False))
-
-
-def _open_complete(path, min_size=None):
-    """open_image of a photo that must decode completely.
-
-    Decoded strictly first (_strict): Pillow then raises for a JPEG whose data ends early
-    and for one whose data libjpeg gives up on in the middle, which otherwise decode with a
-    gray part, and pillow-heif for a truncated HEIC, which otherwise decodes all black.
-    If that fails, a JPEG that still decodes as far as its data goes raises
-    TruncatedImageError (a retry can analyze it as far as it goes), unless it lacks only
-    its end marker (_ends_only_its_marker): its image data is complete, so it is
-    returned. Any other file raises the error of the strict decoding.
-    """
-    try:
-        with _strict():
-            return _open(path, min_size)[0]
-    except _DECODE_ERRORS as exc:
-        strict_error = exc
-    try:
-        with Image.open(path) as image:
-            is_jpeg = image.format in ('JPEG', 'MPO')
-        upright, ended = _open(path, min_size) if is_jpeg else (None, False)
-    except _DECODE_ERRORS:
-        upright = None
-    if upright is None:
-        raise strict_error
-    if ended and _ends_only_its_marker(path, min_size):
-        return upright
-    raise TruncatedImageError('image data ends early or is damaged (decodes only in part)') from strict_error
-
-
-def _decoded(data, min_size):
-    """The pixels of the JPEG data, decoded as _open does (truncated data as far as it goes)."""
-    with Image.open(io.BytesIO(data)) as image:
-        if min_size:
-            image.draft(None, (min_size, min_size))
-        image.load()
-        return image.tobytes()
-
-
-def _ends_only_its_marker(path, min_size=None):
-    """Whether the JPEG path, which ends before its end marker, holds all of its image data.
-
-    Data that ends outside the image data of a scan, or before its scans cover the whole
-    image (e.g. between two scans of a progressive JPEG), lacks scans (jpeg_scans_missing).
-    Otherwise it ends in the image data of its last scan: Pillow (libjpeg) decodes it with
-    an end marker appended and fills the image data that is missing with zero bits. Decoded
-    again with other bytes in place of the missing data (_JPEG_FILLERS, also after each
-    restart marker in case the data ends where the next restart interval begins), a
-    truncated JPEG gives other pixels, while bytes after the complete image data are
-    skipped as garbage, so the pixels stay the same.
-    """
-    try:
-        data = Path(path).read_bytes()
-        if jpeg_scans_missing(data):
-            return False
-        variants = []
-        if data.endswith(b'\xff'):
-            # the first half of a stuffed 0xFF byte or of a marker (e.g. of the end marker
-            # itself): filler bytes right after it would form a marker that ends the data as
-            # the end marker does, so they follow a 0x00. The data as it is must decode the
-            # same: Pillow drops the 0xFF of a stuffed byte whose 0x00 is missing.
-            variants.append(data + _JPEG_END)
-            data += b'\x00'
-        fillers = _JPEG_FILLERS + [marker + _JPEG_FILLERS[0] for marker in _JPEG_RESTARTS]
-        variants += [data + filler + _JPEG_END for filler in fillers]
-        base = _decoded(data + _JPEG_END, min_size)
-        return all(_decoded(variant, min_size) == base for variant in variants)
-    except _DECODE_ERRORS:
-        return False  # e.g. the file changed meanwhile: it does not count as complete
+        return ImageOps.exif_transpose(image).convert('RGB')
 
 
 def open_raw(path, min_size=None):

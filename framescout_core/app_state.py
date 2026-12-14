@@ -181,7 +181,7 @@ def button_blocked_text(button, needs, active=False, cleanup=False):
     """Return why a run button that needs no search profile is not available, or None.
 
     For "Analyze photos now" and "Quick search": as start_blocked_text, without the profile
-    need of start_needs. That a quick search has nothing analyzed to search is said by its
-    scope line (quick_scope_text), not here.
+    need of start_needs. That a quick search has nothing analyzed to search is said by the
+    line under its button, not here.
     """
     return _blocked_text(f'"{button}"', [need for need in needs if need[0] != 'profiles'], active, cleanup)

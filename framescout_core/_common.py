@@ -239,15 +239,18 @@ def _update_locked(filename, parse, update, attempts, retry_delay, lock_timeout,
     file stays unchanged. The backup is not flushed to disk (durable=False), so a change costs
     one fsync, not two: it is written on every change (e.g. each mark click), and only the file
     itself must survive a power loss complete.
+
+    Returns True if the file was replaced, False if update() left it as it is.
     """
     with _file_lock(filename, lock_timeout):
         previous = _previous_content(filename, attempts, retry_delay)
         document = update(parse(previous))
         if document is None:
-            return
+            return False
         if backup and previous is not None:
             _replace_with_retry(_backup_path(filename), previous, attempts, retry_delay, durable=False)
         _replace_with_retry(filename, _json_bytes(document), attempts, retry_delay)
+        return True
 
 
 @contextmanager

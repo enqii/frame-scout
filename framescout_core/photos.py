@@ -26,15 +26,11 @@ SKIPPED_EXTENSIONS_SHOWN = 5
 
 # paths: the photos to analyze, sorted; raw_pairs: the RAW files skipped for a partner of
 # the same name, sorted; unsupported: Counter {extension: files} of the other files ('' for
-# files without an extension); found_again: the photos found again through another path (a
-# link or hard link) and analyzed once; folders_again: the folders reached again through a
-# link, searched once (both 0 by default); stats: {path: (mtime_ns, size)} of the paths
-# and raw_pairs as the scan saw them, which the app compares with the cache rows (empty
+# files without an extension); stats: {path: (mtime_ns, size)} of the paths and raw_pairs as the scan saw them, which the app compares with the cache rows (empty
 # by default: a photo without one is looked at when needed). The default is a
 # plain dict, so that a scan can be pickled and copied; it is shared, so the stats
 # of a scan are never changed
-PhotoScan = collections.namedtuple('PhotoScan', 'paths raw_pairs unsupported found_again folders_again stats',
-                                   defaults=(0, 0, {}))
+PhotoScan = collections.namedtuple('PhotoScan', 'paths raw_pairs unsupported stats', defaults=({},))
 
 # Whether this Python environment can read AVIF (Pillow built with libavif), HEIC/HEIF
 # (pillow-heif) and camera RAW (rawpy) files.
@@ -95,20 +91,6 @@ def _shot(path):
     return path.parent, path.stem.casefold()
 
 
-def _identity(path):
-    """The (device, file id) of what path names, following links; None if it cannot be read.
-
-    Two paths of the same identity are the same folder or file, e.g. a mapped drive letter
-    and the UNC path of the same share, a subst drive, a junction or a hard link. None
-    also for a file system without file ids (st_ino 0): such paths are compared by text.
-    """
-    try:
-        stat = os.stat(path)
-    except (OSError, ValueError):
-        return None
-    return (stat.st_dev, stat.st_ino) if stat.st_ino else None
-
-
 def _file_stat(path):
     """os.stat of a photo file, or None if it cannot be read."""
     try:
@@ -122,27 +104,13 @@ def _file_times(stat):
     return None if stat is None else (stat.st_mtime_ns, stat.st_size)
 
 
-def _file_identity(stat):
-    """The identity of a photo file of its _file_stat: _identity with its size and modification time.
-
-    Hard links and file links share all four. Including size and time keeps two different
-    photos apart on a file system whose file ids are not unique.
-    """
-    if stat is None:
-        return None
-    return (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns) if stat.st_ino else None
-
-
-def _real_path_key(path):
-    """The key of a folder or file without an identity: its path with all links resolved.
-
-    A link loop on a file system without file ids then still ends at a folder walked before.
-    """
+def _real_key(path):
+    """The key a folder is walked once by: its _folder_key with all links resolved."""
     try:
         path = os.path.realpath(path)
     except (OSError, ValueError):
         pass
-    return 'path', _folder_key(path)
+    return _folder_key(path)
 
 
 def _is_link(entry):
@@ -171,58 +139,42 @@ def scan_each_folder(folders, extensions=EXT, exclude=None):
     RAW_PARTNER_EXT is in the same folder and is supported itself.
 
     Folder links (symbolic links and junctions) are followed, so event folders linked into
-    one folder are searched, but every folder is walked once, compared by its identity
-    (_identity): a link into a folder already walked, e.g. into the same or another of
-    folders, or a loop, adds nothing. All real subfolders of all folders are walked before
-    any link, so a photo reached both ways is found by its real path, in the folder it is
-    really in. A photo found twice by another path (a hard link, a file link) counts once,
-    for the first path in that order (photos are the same when their identity, size and
-    modification time are: _file_identity). A folder or file whose identity cannot be read
-    is compared by its path with all links resolved (_real_path_key).
+    one folder are searched, but every folder is walked once, compared by its path with all
+    links resolved (_real_key): a link into a folder already walked, e.g. into the same or
+    another of folders, or a loop, adds nothing. All real subfolders of all folders are
+    walked before any link, so a photo reached both ways is found by its real path, in the
+    folder it is really in.
 
-    The output folder exclude is left out wherever it is reached: as one of folders or
-    inside one (by path), or through a link or another path (by identity). A folder that
-    cannot be read through one path is tried again through another.
+    Files are not de-duplicated: a photo with a hard link or a file link, or in a folder
+    reached by two paths that do not resolve to the same one, is found once for each path.
+    Such paths are, e.g., one share by drive letter and by UNC path, a bind mount, or a
+    link that the server of a network share resolves (the client sees a plain folder; a
+    loop of such links is walked until the system rejects the path).
 
-    Each PhotoScan counts what was left out as found before, for the folder it was
-    reached through again: found_again, the photos found again by another path, and
-    folders_again, the folder links into a folder already walked (also a loop); a folder
-    listed twice or inside another listed one is not counted (see distinct_folders).
+    The output folder exclude is left out wherever its resolved path is reached, also
+    through a link; reached by such another path, it is scanned like any folder.
 
-    The modification time and size of each photo and skipped RAW file, read for its identity
-    anyway, are kept in stats: the app compares them with the cache rows without reading
-    them again (a RAW file's for a quick search).
+    The modification time and size of each photo and skipped RAW file are kept in stats:
+    the app compares them with the cache rows without reading them again (a RAW file's for
+    a quick search).
     """
-    exclude_path = None if exclude is None else Path(exclude)
-    exclude_id = None if exclude is None else _identity(exclude)
+    exclude_key = None if exclude is None else _real_key(exclude)
     found = [[] for _ in folders]
     unsupported = [collections.Counter() for _ in folders]
-    found_again, folders_again = [0] * len(folders), [0] * len(folders)
-    seen_folders, seen_files = set(), set()
+    seen, stats = set(), {}
     real = collections.deque((index, Path(folder)) for index, folder in enumerate(folders))
     links = collections.deque()
 
-    def excluded(folder, identity):
-        if exclude_path is None:
-            return False
-        return (folder == exclude_path or exclude_path in folder.parents
-                or (exclude_id is not None and identity == exclude_id))
-
-    def walk(index, folder, via_link):
-        identity = _identity(folder) or _real_path_key(folder)
-        if identity in seen_folders:
-            # only a link is counted: a folder listed twice or inside another listed one is
-            # distinct_folders' case, which the app and the engine name themselves
-            folders_again[index] += via_link
-            return
-        if excluded(folder, identity):
+    def walk(index, folder):
+        key = _real_key(folder)
+        if key in seen or (exclude_key is not None and (key == exclude_key or _inside_key(key, exclude_key))):
             return
         try:
             with os.scandir(folder) as listing:
                 entries = sorted(listing, key=lambda entry: entry.name)
         except (OSError, ValueError):
             return  # missing or not readable: nothing found, as with Path.rglob
-        seen_folders.add(identity)
+        seen.add(key)
         for entry in entries:
             path = folder / entry.name
             try:
@@ -237,23 +189,17 @@ def scan_each_folder(folders, extensions=EXT, exclude=None):
                 if suffix not in extensions:
                     unsupported[index][suffix] += 1
                     continue
-                stat = _file_stat(path)
-                file_identity = _file_identity(stat) or _real_path_key(path)
-                if file_identity in seen_files:
-                    found_again[index] += 1
-                else:
-                    seen_files.add(file_identity)
-                    found[index].append(path)
-                    if stat is not None:
-                        stats[path] = _file_times(stat)
+                found[index].append(path)
+                times = _file_times(_file_stat(path))
+                if times is not None:
+                    stats[path] = times
 
-    stats = {}
     while real or links:
-        walk(*(real.popleft() + (False,) if real else links.popleft() + (True,)))
+        walk(*(real.popleft() if real else links.popleft()))
     scans = []
-    for paths, counts, again, folders_seen in zip(found, unsupported, found_again, folders_again):
+    for paths, counts in zip(found, unsupported):
         photos, pairs = _shot_pairs(paths)
-        scans.append(PhotoScan(sorted(photos), sorted(pairs), counts, again, folders_seen,
+        scans.append(PhotoScan(sorted(photos), sorted(pairs), counts,
                                {p: stats[p] for p in (*photos, *pairs) if p in stats}))
     return scans
 
@@ -282,94 +228,6 @@ def raw_fallbacks(scan):
     return fallbacks
 
 
-class TruncatedImageError(OSError):
-    """A photo whose data ends early, decoded with complete=True (framescout_images.open_image)."""
-
-
-# JPEG markers (jpeg_scans_missing): the start of frame markers (SOF0-SOF15 without DHT, JPG
-# and DAC), the progressive ones among them, start of scan, and the markers without a length
-# (restart markers RST0-RST7, start of image, TEM)
-_JPEG_FRAMES = frozenset(range(0xC0, 0xD0)) - {0xC4, 0xC8, 0xCC}
-_JPEG_PROGRESSIVE = frozenset({0xC2, 0xC6, 0xCA, 0xCE})
-_JPEG_SCAN = 0xDA
-_JPEG_STANDALONE = frozenset(range(0xD0, 0xD8)) | {0xD8, 0x01}
-
-
-def _scan_data_end(data, start):
-    """The position of the marker after the image data of a scan from start on; None if the data ends first."""
-    position = data.find(b'\xff', start)
-    while 0 <= position < len(data) - 1:
-        follower = data[position + 1]
-        # 0x00: a stuffed 0xFF byte; a restart marker belongs to the image data
-        if follower != 0x00 and follower not in _JPEG_STANDALONE:
-            return position
-        position = data.find(b'\xff', position + 2)
-    return None
-
-
-def _scans_cover(components, scans, progressive):
-    """Whether the scans [(component ids, first and last coefficient, precision shift)] complete every component."""
-    if not progressive:
-        return components <= set().union(*(ids for ids, *_ in scans))
-    for component in components:
-        # at full precision (no bits left for a later refinement scan): the DC coefficient
-        # and the AC coefficients 1-63
-        if not any(component in ids and first == 0 and low == 0 for ids, first, _, low in scans):
-            return False
-        ac = set()
-        for ids, first, last, low in scans:
-            if component in ids and first > 0 and low == 0:
-                ac.update(range(first, last + 1))
-        if not ac >= set(range(1, 64)):
-            return False
-    return True
-
-
-def jpeg_scans_missing(data):
-    """Whether the JPEG data, which ends before its end marker, certainly lacks scans.
-
-    Its marker segments are followed from the start: data that ends inside or right after a
-    marker segment (not inside the image data of a scan) lacks scans, and so does data
-    whose scans so far do not cover every component of the frame (baseline) or every
-    coefficient of every component at full precision (progressive). False if it ends inside
-    the image data of a scan that completes the image: whether that data is complete is
-    left to the decoder (framescout_images); False too if the data cannot be followed.
-    """
-    if not data.startswith(b'\xff\xd8'):
-        return False
-    components, progressive, scans = None, False, []
-    position, size = 2, len(data)
-    while True:
-        if position + 1 >= size:
-            return True  # right after a marker segment, or inside a marker
-        if data[position] != 0xFF:
-            return False
-        marker = data[position + 1]
-        if marker == 0xFF:  # fill byte before a marker
-            position += 1
-            continue
-        if marker in _JPEG_STANDALONE:
-            position += 2
-            continue
-        end = position + 2 + int.from_bytes(data[position + 2:position + 4], 'big')
-        if position + 4 > size or end > size:
-            return True  # inside a marker segment
-        payload = data[position + 4:end]
-        if marker in _JPEG_FRAMES and len(payload) >= 6:
-            progressive = marker in _JPEG_PROGRESSIVE
-            components = {payload[6 + 3 * i] for i in range(payload[5]) if 6 + 3 * i < len(payload)}
-        elif marker == _JPEG_SCAN:
-            count = payload[0] if payload else 0
-            if components is None or len(payload) < 4 + 2 * count:
-                return False
-            scans.append(({payload[1 + 2 * i] for i in range(count)}, payload[1 + 2 * count],
-                          payload[2 + 2 * count], payload[3 + 2 * count] & 0x0F))
-            end = _scan_data_end(data, end)
-            if end is None:
-                return not _scans_cover(components, scans, progressive)
-        position = end
-
-
 class RawFallback:
     """The RAW files a search analyzes instead of their partner that cannot be analyzed.
 
@@ -381,61 +239,27 @@ class RawFallback:
     photos(paths) names it in place of its partner, so the shot keeps its place and the
     number of photos stays the same. used: {partner: RAW file} of the analyzed ones.
 
-    A partner must decode completely (strict): a merely truncated JPEG, which decodes with
-    its missing part gray, fails (TruncatedImageError) so that the RAW file is analyzed
-    instead. If that RAW file fails too, retry() returns the truncated partner, which
-    is then analyzed as far as its data goes, so a RAW file LibRaw cannot read does not cost
-    the shot. That also holds for a truncated partner that did not get the RAW file because
-    another partner of the shot failed first: it waits for the RAW file instead of
-    being lost, and stays a failure only once the RAW file was analyzed.
+    A merely truncated JPEG decodes with its missing part gray and is analyzed as it is:
+    only a partner that fails falls back to its RAW file.
     """
 
     def __init__(self, scan):
         self.fallbacks = raw_fallbacks(scan)
         self.failed = []
         self.used = {}
-        self.truncated = set()  # deferred partners that failed only because their data ends early
-        self.lenient = set()  # truncated partners analyzed as far as their data goes (retry)
-        # {RAW file: ([its truncated partners], the partner it was picked for)} of the RAW
-        # files choose picked
-        self._waiting = {}
-        self._late_lost = []  # waiting partners that did not get the RAW file (retry decides)
-        self._retry = []
 
-    def strict(self, path):
-        """Whether path must decode completely: a partner with a RAW file not retried yet."""
-        return path in self.fallbacks and path not in self.lenient
-
-    def defer(self, path, truncated=False):
-        """Record a failed photo; True if it is decided later (by choose or retry), not counted now.
-
-        That is a partner with a RAW file that failed for the first time (truncated: only
-        because its data ends early), or the RAW file choose picked for a truncated
-        partner (its truncated partners are retried). A RAW file picked for a partner that
-        failed otherwise counts as that partner's failure: the truncated partners that
-        wait for it are retried and count on their own.
-        """
-        if path in self._waiting:
-            partners, picked_for = self._waiting.pop(path)
-            self._retry.extend(partners)
-            for partner in partners:
-                if partner != picked_for:
-                    self._late_lost.remove(partner)
-            return picked_for in partners
-        if path not in self.fallbacks or path in self.failed or path in self.lenient:
+    def defer(self, path):
+        """Record a failed photo; True if it is a partner with a RAW file, decided later by choose."""
+        if path not in self.fallbacks or path in self.failed:
             return False
         self.failed.append(path)
-        if truncated:
-            self.truncated.add(path)
         return True
 
     def choose(self, analyzed):
         """Return ({partner: RAW file to analyze instead}, [partners that stay failures]).
 
         analyzed(path) tells whether a photo of the search was analyzed. The deferred
-        failures are decided in the order they were deferred, each one once. The truncated
-        partners of a shot whose RAW file another partner got are not in the list: they wait
-        for the outcome of that RAW file (retry).
+        failures are decided in the order they were deferred, each one once.
         """
         failed, self.failed = self.failed, []
         # only the other partners of shots with a failure are asked about
@@ -449,29 +273,7 @@ class RawFallback:
                 lost.append(partner)
             else:
                 chosen[partner] = raw
-        self._waiting = {raw: ([partner] if partner in self.truncated else [], partner)
-                         for partner, raw in chosen.items()}
-        for partner in lost:
-            raw = self.fallbacks[partner]
-            if partner in self.truncated and raw in self._waiting:
-                self._waiting[raw][0].append(partner)
-                self._late_lost.append(partner)
-        self._waiting = {raw: wait for raw, wait in self._waiting.items() if wait[0]}
-        return chosen, [partner for partner in lost if partner not in self._late_lost]
-
-    def retry(self):
-        """Return (truncated partners whose RAW file failed too, partners that stay failures).
-
-        The first are analyzed as far as their data goes; from then on they are no longer
-        strict, and a failure of theirs counts (defer returns False). The second are the
-        truncated partners that waited for the RAW file another partner of their shot got,
-        which was analyzed: they count as failures now. Called once the RAW files
-        choose picked are done.
-        """
-        partners, self._retry, self._waiting = self._retry, [], {}
-        lost, self._late_lost = self._late_lost, []
-        self.lenient.update(partners)
-        return partners, lost
+        return chosen, lost
 
     def use(self, partner, raw):
         self.used[partner] = raw
@@ -495,45 +297,28 @@ def _inside_key(key, parent):
     return key != parent and key.startswith(_inside_prefix(parent))
 
 
-def distinct_folders(folders, identity=_identity):
+def distinct_folders(folders):
     """Return (kept, dropped) of the listed photo folders of a search.
 
     folders: resolved paths in the order listed. A folder listed twice is searched once, and
     a folder inside another listed folder is searched as part of it, so no photo is found
     twice through the list. kept: the folders to search, in list order; dropped: (folder,
-    why) of the others. Folders are compared by their paths and by their identity
-    (identity(path): see _identity), so the same folder by another path, e.g. a mapped
-    drive letter and the UNC path of one share, a subst drive or a junction, is recognized
-    too, and so is a folder whose parent folder is another listed folder by another path.
-    A folder without an identity (e.g. a missing one) is compared by its path only.
-
-    identity is called once per listed folder, and for the parent folders of a folder only
-    when it and at least one other listed folder have an identity, so an unreachable
-    network folder is not asked again for each of its parent folders.
+    why) of the others. Folders are compared by their paths (_folder_key); a folder that
+    two listed paths reach in other ways (e.g. one share by drive letter and by UNC path)
+    is searched once per path.
     """
-    unique, unique_ids, dropped, seen = [], [], [], {}
+    unique, dropped, seen = [], [], set()
     for folder in folders:
-        key, folder_id = _folder_key(folder), identity(folder)
-        first = seen.get(key) or (seen.get(folder_id) if folder_id is not None else None)
-        if first is not None:
-            note = ('is listed twice' if _folder_key(first) == key
-                    else f'is the same folder as the listed folder {first} by another path')
-            dropped.append((folder, f'The photo folder {folder} {note}; it is searched once.'))
+        key = _folder_key(folder)
+        if key in seen:
+            dropped.append((folder, f'The photo folder {folder} is listed twice; it is searched once.'))
             continue
-        seen[key] = folder
-        if folder_id is not None:
-            seen[folder_id] = folder
+        seen.add(key)
         unique.append(folder)
-        unique_ids.append(folder_id)
     keys = [_folder_key(f) for f in unique]
-    ids = {folder_id: folder for folder, folder_id in zip(unique, unique_ids) if folder_id is not None}
     kept = []
-    for folder, key, folder_id in zip(unique, keys, unique_ids):
+    for folder, key in zip(unique, keys):
         parent = next((f for f, k in zip(unique, keys) if _inside_key(key, k)), None)
-        if parent is None and folder_id is not None and len(ids) > 1:
-            # a parent folder of folder that is another listed folder by another path
-            parent = next((ids[i] for i in map(identity, folder.parents)
-                           if i is not None and i in ids and ids[i] is not folder), None)
         if parent is None:
             kept.append(folder)
         else:
@@ -621,7 +406,7 @@ def photo_name(path, folders, labels):
 def scan_folders(folders, extensions=EXT, exclude=None):
     """Return the PhotoScan of several photo folders together (scan_photos of each, joined).
 
-    folders should be distinct_folders' kept list; scan_each_folder finds no photo twice.
+    folders should be distinct_folders' kept list; scan_each_folder walks no folder twice.
     """
     return join_scans(scan_each_folder(folders, extensions, exclude))
 
@@ -654,15 +439,13 @@ def remembered_scans(memory, folders, extensions=EXT, exclude=None, recount=Fals
 
 def join_scans(scans):
     """Return one PhotoScan of the PhotoScans of several folders (the app counts each folder on its own)."""
-    paths, pairs, unsupported, found_again, folders_again, stats = [], [], collections.Counter(), 0, 0, {}
+    paths, pairs, unsupported, stats = [], [], collections.Counter(), {}
     for scan in scans:
         paths += scan.paths
         pairs += scan.raw_pairs
         unsupported.update(scan.unsupported)
-        found_again += scan.found_again
-        folders_again += scan.folders_again
         stats.update(scan.stats)
-    return PhotoScan(sorted(paths), sorted(pairs), unsupported, found_again, folders_again, stats)
+    return PhotoScan(sorted(paths), sorted(pairs), unsupported, stats)
 
 
 def _files(count, kind=''):
@@ -675,8 +458,6 @@ def skipped_lines(scan, decoders=ALL_DECODERS):
 
     Files of a missing decoder (see decoders) get one line with the reason, and only if the
     folder has such files; they are not named again as an unsupported extension.
-    Photos and folders reached again through another path get a line each, so a
-    count lower than a file manager's is explained.
     """
     lines = []
     if scan.raw_pairs:
@@ -699,13 +480,6 @@ def skipped_lines(scan, decoders=ALL_DECODERS):
         if more > 0:
             shown.append(f'{more} more extension' + ('' if more == 1 else 's'))
         lines.append(f'{_files(sum(other.values()))} skipped (unsupported extension): ' + ', '.join(shown) + '.')
-    if scan.found_again:
-        noun = 'photo' if scan.found_again == 1 else 'photos'
-        lines.append(f'{scan.found_again} {noun} found again through another path (a link or hard link), '
-                     'analyzed once.')
-    if scan.folders_again:
-        noun = 'folder' if scan.folders_again == 1 else 'folders'
-        lines.append(f'{scan.folders_again} {noun} reached again through a link, searched once.')
     return lines
 
 

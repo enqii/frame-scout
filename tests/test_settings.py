@@ -100,7 +100,7 @@ def test_a_byte_order_mark_is_accepted(tmp_path, defaults):
 
 @pytest.mark.parametrize('key, value', [
     ('photo_folders', 5), ('photo_folders', 'D:\\Fotos'), ('photo_folders', ['D:\\Fotos', 5]),
-    ('photo_folder', 5), ('device', 'gpu'), ('device', None),
+    ('device', 'gpu'), ('device', None),
     ('batch_size', 0), ('batch_size', 65), ('batch_size', 8.0), ('batch_size', True), ('batch_size', '8'),
     ('top', 5001), ('max_persons', 51), ('person_detection', 1), ('person_detection', 'yes'),
     ('low_priority', 1), ('low_priority', 'true'), ('low_priority', None),
@@ -135,7 +135,7 @@ def test_an_unreadable_file_raises_value_error(tmp_path, defaults, content):
 
 def test_invalid_utf8_raises_value_error(tmp_path, defaults):
     path = tmp_path / 'settings.json'
-    path.write_bytes(b'{"photo_folder": "\xff"}')
+    path.write_bytes(b'{"photo_folders": ["\xff"]}')
     with pytest.raises(ValueError):
         read_settings(path, defaults)
 
@@ -328,45 +328,6 @@ def test_an_empty_folder_list_is_saved(tmp_path, defaults):
     save_settings(path, {'photo_folders': []}, defaults)
     assert stored(path) == {'photo_folders': []}
     assert read_settings(path, defaults) == ({**defaults, 'photo_folders': []}, [])
-
-
-@pytest.mark.parametrize('legacy, expected', [('D:\\Fotos', ['D:\\Fotos']), ('', [])])
-def test_the_old_single_photo_folder_is_read_as_a_list_of_one(tmp_path, defaults, legacy, expected):
-    # settings.json of an older FrameScout version
-    path = write(tmp_path / 'settings.json', {'photo_folder': legacy, 'top': 300})
-    assert read_settings(path, defaults) == ({**defaults, 'photo_folders': expected, 'top': 300}, [])
-
-
-def test_the_new_folder_list_wins_over_the_old_single_folder(tmp_path, defaults):
-    path = write(tmp_path / 'settings.json', {'photo_folder': 'D:\\Old', 'photo_folders': ['E:\\New']})
-    assert read_settings(path, defaults) == ({**defaults, 'photo_folders': ['E:\\New']}, [])
-
-
-def test_the_next_save_replaces_the_old_single_photo_folder(tmp_path, defaults):
-    # any save, also of another setting, moves it to photo_folders and drops photo_folder
-    path = write(tmp_path / 'settings.json', {'photo_folder': 'D:\\Fotos', 'top': 300, 'theme': 'dark'})
-    save_settings(path, {'batch_size': 4}, defaults)
-    assert stored(path) == {'photo_folders': ['D:\\Fotos'], 'top': 300, 'theme': 'dark', 'batch_size': 4}
-
-
-def test_an_old_photo_folder_equal_to_the_default_is_dropped(tmp_path, defaults):
-    path = write(tmp_path / 'settings.json', {'photo_folder': str(tmp_path / 'photos'), 'top': 300})
-    save_settings(path, {'batch_size': 4}, defaults)
-    assert stored(path) == {'top': 300, 'batch_size': 4}
-
-
-@pytest.mark.parametrize('current', [{'photo_folder': 'D:\\Old'}, {'photo_folder': 5},
-                                     {'photo_folder': 'D:\\Old', 'photo_folders': ['F:\\Other']}])
-def test_a_saved_folder_list_replaces_the_old_single_photo_folder(tmp_path, defaults, current):
-    path = write(tmp_path / 'settings.json', current)
-    save_settings(path, {'photo_folders': ['E:\\New', 'F:\\More']}, defaults)
-    assert stored(path) == {'photo_folders': ['E:\\New', 'F:\\More']}
-
-
-def test_an_invalid_old_photo_folder_is_dropped_on_the_next_save(tmp_path, defaults):
-    path = write(tmp_path / 'settings.json', {'photo_folder': 5, 'top': 300})
-    save_settings(path, {'batch_size': 4}, defaults)
-    assert stored(path) == {'top': 300, 'batch_size': 4}
 
 
 def test_the_ranges_are_the_ones_of_the_widgets():

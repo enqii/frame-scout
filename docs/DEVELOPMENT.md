@@ -35,12 +35,13 @@ After `Install-FrameScout.bat`:
 .\.venv\Scripts\python.exe framescout_check.py
 ```
 
-`--like` excludes `--profiles`, `--character`, `--quick-query` and `--scores-file`; `--like-part`
-(default `Full image`) needs `--like`. A photo not analyzed with the current settings exits with code 2.
+`--like` excludes `--profiles`, `--quick-query` and `--scores-file`; `--like-part`
+(default `Full image`) needs `--like`, whose path must name the photo as the scan does (the cache
+keys photos by that path; the app passes it). A photo not analyzed with the current settings exits with code 2.
 
 `--analyze-only` (F18) analyzes the photos like the analysis of a search and returns 0 before scoring
 and export, so `results.json`, galleries, thumbnails and the quick folder stay as they are. It refuses
-`--profiles`, `--character`, `--quick-query`, `--like` and `--scores-file` (usage error); `--top` and
+`--profiles`, `--quick-query`, `--like` and `--scores-file` (usage error); `--top` and
 `--reference-weight` are accepted and ignored. Its status file carries `"analyze_only": true`.
 
 `framescout_check.py` (F15) prints one line per check and a "Fix:" line per problem. Exit
@@ -163,7 +164,6 @@ Everything stays local; a model not yet in `.cache` is downloaded on its first u
 | `framescout_scoring/` | Scoring package, one file (`__init__.py`): prompt ensemble, scaling, weighting; numpy only |
 | `framescout_images.py` | Image decoding and thumbnails (Pillow, optional HEIF/RAW); no torch; used by the engine and the evaluation tool |
 | `framescout_eval.py`, `assets/framescout_eval_page.html` | Model evaluation tool (see above); not used by the app |
-| `framescout_uninstall.py`, `Uninstall-FrameScout.bat`/`.sh` | Uninstaller |
 | `framescout_check.py`, `Check-FrameScout.bat`/`.sh` | Read-only installation self-test (`framescout_core/install_check.py`) |
 | `install_torch.py`, `Install-FrameScout.bat`/`.sh`, `Start-FrameScout.bat`/`.sh` | Installation (CPU or CUDA build of PyTorch) and start; the `.sh` scripts are the Linux counterparts of the `.bat` files (F47), `tests/test_linux_scripts.py` keeps them in step |
 | `framescout-version-<X.Y.0>.txt` | Marks the version of the folder; the install and start scripts stop if there is more than one (I42); the triage PR renames it to the coming release |

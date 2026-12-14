@@ -58,31 +58,26 @@ def query_labels(profile):
     return ([f'motif "{profile["name"]}"'] if profile['generated'] else []) + custom
 
 
-def load_profiles(filename, inline):
-    """Load and validate search profiles.
+def load_profiles(filename):
+    """Load and validate the search profiles of a profiles JSON file.
 
-    filename: path of a profiles JSON file or None; inline: list of "NAME|CONTEXT|FEATURES"
-    strings (CLI option --character). Returns a list of dicts with the keys "name",
-    "prompts" (generated + custom prompts), "generated" (how many of the prompts are
-    generated templates; they are averaged into one query) and "refs" (reference image
-    paths, resolved relative to the JSON file's folder). Raises ValueError for invalid input.
+    Returns a list of dicts with the keys "name", "prompts" (generated + custom prompts),
+    "generated" (how many of the prompts are generated templates; they are averaged into one
+    query) and "refs" (reference image paths, resolved relative to the JSON file's folder).
+    Raises ValueError for invalid input and for a file without profiles.
     """
-    raw = list(_read_entries(filename)) if filename else []
-    for item in inline:
-        fields = [s.strip() for s in item.split('|', 2)]
-        raw.append({'name': fields[0], 'franchise': fields[1] if len(fields) > 1 else '',
-                    'features': fields[2] if len(fields) > 2 else ''})
+    raw = _read_entries(filename)
     if not raw:
-        raise ValueError('Please specify --profiles or at least one --character.')
+        raise ValueError(f'{filename.name} has no search profiles.')
     _check_entries(raw)
     profiles = []
     for item in raw:
         name = item['name']
-        franchise, features = item.get('franchise', ''), item.get('features', '')
+        context, features = item.get('context', ''), item.get('features', '')
         prompts, refs = item.get('prompts', []), item.get('reference_images', [])
-        generated = generic_prompts(name, franchise, features)
+        generated = generic_prompts(name, context, features)
         profiles.append({'name': name.strip(), 'prompts': generated + prompts, 'generated': len(generated),
-                         'refs': [((filename.parent if filename else Path.cwd()) / x).resolve() for x in refs]})
+                         'refs': [(filename.parent / x).resolve() for x in refs]})
     return profiles
 
 
@@ -116,11 +111,11 @@ def _check_entries(raw):
         if not isinstance(name, str) or not name.strip() or name.strip().lower() in names:
             raise ValueError(f'Profile name missing or duplicate: {name!r}')
         names.add(name.strip().lower())
-        franchise = item.get('franchise', '')
+        context = item.get('context', '')
         features = item.get('features', '')
         prompts = item.get('prompts', [])
         refs = item.get('reference_images', [])
-        if not isinstance(franchise, str) or not isinstance(features, str) or not isinstance(prompts, list) or not isinstance(refs, list):
+        if not isinstance(context, str) or not isinstance(features, str) or not isinstance(prompts, list) or not isinstance(refs, list):
             raise ValueError(f'Invalid profile: {name}')
         if any(not isinstance(x, str) or not x.strip() for x in prompts + refs):
             raise ValueError(f'Prompts and reference images must be non-empty strings: {name}')

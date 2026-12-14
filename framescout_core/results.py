@@ -61,7 +61,7 @@ def profile_fingerprints(filename):
     if not read_profiles(filename):
         return {}
     base = Path(filename).resolve().parent
-    return {p['name']: search_fingerprint(p, base) for p in load_profiles(filename, [])}
+    return {p['name']: search_fingerprint(p, base) for p in load_profiles(filename)}
 
 
 def profile_state(entry, fingerprints):

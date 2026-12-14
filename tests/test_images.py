@@ -83,101 +83,29 @@ def run_with_pillow(script, *args):
 OUTCOME = ('import os, random, sys\n'
            'from PIL import Image\n'
            'import framescout_images\n'
-           'from framescout_core.photos import TruncatedImageError\n'
            'def outcome(path, **options):\n'
            '    try:\n'
            '        return framescout_images.open_image(path, **options).size\n'
-           '    except TruncatedImageError as exc:\n'
-           '        return "truncated: " + str(exc)\n'
            '    except Exception as exc:\n'
            '        return "failed: " + type(exc).__name__\n'
            'def noise(width, height):\n'
            '    return Image.frombytes("RGB", (width, height), random.Random(0).randbytes(width * height * 3))\n')
 
 
-def test_a_truncated_jpeg_fails_only_where_it_must_decode_completely(tmp_path):
-    # needs Pillow, so it is skipped in CI; pins how Pillow tells a JPEG whose data ends
-    # early (its _ended flag), which a Pillow update could change
+def test_a_truncated_jpeg_decodes_as_far_as_its_data_goes(tmp_path):
+    # needs Pillow, so it is skipped in CI; the missing part decodes gray instead of failing
     pytest.importorskip('PIL')
     script = OUTCOME + (
         'photo, cut = sys.argv[1], sys.argv[2]\n'
         'noise(900, 600).save(photo, quality=90)\n'
         'data = open(photo, "rb").read()\n'
         'open(cut, "wb").write(data[:len(data) // 2])\n'
-        'open(cut + ".eoi.jpg", "wb").write(data[:-2])\n'
-        'open(cut + ".d9.jpg", "wb").write(data[:-1])\n'
-        'print(outcome(photo, complete=True), outcome(photo, min_size=200, complete=True))\n'
-        'print(outcome(cut))\n'
-        'print(outcome(cut, complete=True))\n'
-        'print(outcome(cut, min_size=200, complete=True))\n'
-        'print(outcome(cut + ".eoi.jpg", complete=True), outcome(cut + ".eoi.jpg", min_size=200, complete=True),\n'
-        '      outcome(cut + ".d9.jpg", complete=True))\n')
-    complete, lenient, strict, drafted, no_end_marker = run_with_pillow(script, tmp_path / 'photo.jpg',
-                                                                         tmp_path / 'cut.jpg')[-5:]
-    assert complete == '(900, 600) (450, 300)'
-    assert lenient == '(900, 600)'  # anywhere else it decodes as before, the missing part gray
-    assert strict.startswith('truncated: ') and drafted.startswith('truncated: ')
-    assert 'ends early' in strict
-    # a JPEG that lacks only its end marker holds all of its image data: it is complete
-    # (also one that keeps the first byte of its end marker)
-    assert no_end_marker == '(900, 600) (450, 300) (900, 600)'
-
-
-def test_a_jpeg_damaged_in_the_middle_fails_only_where_it_must_decode_completely(tmp_path):
-    # libjpeg gives up on a marker it cannot use in the middle of the image data; the
-    # photo decodes with a gray part, which a partner must not
-    pytest.importorskip('PIL')
-    script = OUTCOME + (
-        'photo = sys.argv[1]\n'
-        'noise(640, 480).save(photo, quality=90)\n'
-        'data = open(photo, "rb").read()\n'
-        'middle = len(data) // 2\n'
-        'open(photo, "wb").write(data[:middle] + bytes((0xFF, 0xC8, 0x00, 0x10)) + data[middle + 4:])\n'
-        'print(outcome(photo), "|", outcome(photo, complete=True))\n')
-    lenient, strict = run_with_pillow(script, tmp_path / 'photo.jpg')[-1].split(' | ')
-    assert lenient == '(640, 480)'
-    assert strict.startswith('truncated: ')
-
-
-@pytest.mark.parametrize('options', [{'quality': 90}, {'quality': 90, 'progressive': True},
-                                     {'quality': 75, 'subsampling': 0}, {'quality': 85, 'restart_marker_blocks': 2}],
-                         ids=['baseline', 'progressive', 'no-subsampling', 'restart-markers'])
-def test_a_jpeg_without_its_end_marker_is_told_from_a_truncated_one(tmp_path, options):
-    # the photo lacks only its end marker (complete) or is cut anywhere in its image
-    # data, also right after a 0xFF byte, at the start of a restart interval and before or
-    # after the marker segments between the scans of a progressive JPEG (truncated). A cut
-    # that leaves the decoded pixels as they are (e.g. of the 0x00 of a stuffed 0xFF byte at
-    # the very end) may count as complete.
-    pytest.importorskip('PIL')
-    script = OUTCOME + (
-        'photo, options = sys.argv[1], eval(sys.argv[2])\n'
-        'noise(320, 240).save(photo, **options)\n'
-        'whole = framescout_images.open_image(photo).tobytes()\n'
-        'data = open(photo, "rb").read()[:-2]\n'
-        'scan = data.index(bytes((0xFF, 0xDA)))\n'
-        'body = range(scan + 40, len(data) - 1)\n'
-        'steps = random.Random(1).sample(body, 40)\n'
-        'steps += [i + 1 for i in body if data[i] == 0xFF][:10]\n'
-        'steps += [i for i in body if data[i] == 0xFF and 0xD0 <= data[i + 1] <= 0xD7][:5]\n'
-        'markers = [i for i in body if data[i] == 0xFF and data[i + 1] != 0 and not 0xD0 <= data[i + 1] <= 0xD7]\n'
-        'steps += [i + shift for i in markers for shift in (0, 1, 2, 4)]\n'
-        'steps += list(range(len(data) - 8, len(data)))\n'
-        'cut = photo + ".cut.jpg"\n'
-        'def cut_at(end):\n'
-        '    open(cut, "wb").write(data[:end])\n'
-        '    return outcome(cut, complete=True)\n'
-        'def changed(end):\n'
-        '    open(cut, "wb").write(data[:end])\n'
-        '    return framescout_images.open_image(cut).tobytes() != whole\n'
-        'print(cut_at(len(data)))\n'
-        'print(sorted(end for end in set(steps) if not str(cut_at(end)).startswith("truncated: ") and changed(end)))\n')
-    complete, missed = run_with_pillow(script, tmp_path / 'photo.jpg', repr(options))[-2:]
-    assert complete == '(320, 240)'
-    assert missed == '[]'
+        'print(outcome(cut), outcome(cut, min_size=200))\n')
+    assert run_with_pillow(script, tmp_path / 'photo.jpg', tmp_path / 'cut.jpg')[-1] == '(900, 600) (450, 300)'
 
 
 def test_strict_loading_holds_only_in_its_own_thread():
-    # the decoding threads load other photos leniently while one partner loads strictly
+    # the decoding threads load other photos leniently while one HEIF image loads strictly
     pytest.importorskip('PIL')
     script = ('import threading\n'
               'from PIL import ImageFile\n'
@@ -194,11 +122,10 @@ def test_strict_loading_holds_only_in_its_own_thread():
 
 @pytest.mark.parametrize('kind, suffix, module', [('HEIF', 'heic', 'pillow_heif'), ('AVIF', 'avif', 'PIL')],
                          ids=['heic', 'avif'])
-def test_a_truncated_heif_or_avif_photo_fails_without_being_retried(tmp_path, kind, suffix, module):
+def test_a_truncated_heif_or_avif_photo_fails(tmp_path, kind, suffix, module):
     # pillow-heif decodes a truncated HEIC all black where truncated images are
-    # allowed, so it is always decoded strictly: any photo fails instead of being analyzed as
-    # a black image, and a partner not as truncated (a retry would only analyze black).
-    # Pillow's own AVIF reader already rejects a truncated AVIF.
+    # allowed, so it is always decoded strictly: it fails instead of being analyzed as a
+    # black image. Pillow's own AVIF reader already rejects a truncated AVIF.
     pytest.importorskip('PIL')
     pytest.importorskip(module)
     script = OUTCOME + (
@@ -212,7 +139,7 @@ def test_a_truncated_heif_or_avif_photo_fails_without_being_retried(tmp_path, ki
         'outcomes = []\n'
         'for part in (0.5, 0.9):\n'
         '    open(photo, "wb").write(data[:int(len(data) * part)])\n'
-        '    outcomes += [outcome(photo), outcome(photo, min_size=100), outcome(photo, complete=True)]\n'
+        '    outcomes += [outcome(photo), outcome(photo, min_size=100)]\n'
         'print(sorted(set(map(str, outcomes))))\n')
     lines = run_with_pillow(script, tmp_path / f'photo.{suffix}', kind)
     if lines[-1].startswith('no encoder:'):
@@ -220,7 +147,7 @@ def test_a_truncated_heif_or_avif_photo_fails_without_being_retried(tmp_path, ki
     whole, truncated = lines[-2:]
     assert whole == '(320, 240)'
     # cuts well inside the image data, and any error class (a library update may
-    # change it): what matters is that each fails, and never as truncated ("truncated: ...")
-    # or with a size (an image decoded from part of the data)
+    # change it): what matters is that each fails, never with a size (an image decoded from
+    # part of the data)
     outcomes = ast.literal_eval(truncated)
     assert outcomes and all(text.startswith('failed: ') for text in outcomes), outcomes

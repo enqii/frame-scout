@@ -14,24 +14,17 @@ from framescout_core.locks import RunLock, lock_held
 from framescout_core.models import MODELS
 from framescout_core.quick import quick_scope
 from framescout_core.run_status import (FINAL_PHASES, PHASE_LABELS, StatusReporter, analysis_only, analysis_result_text,
-                                        read_status, run_active, run_name, started_in_time, status_fraction,
+                                        read_status, run_active, run_name, status_fraction,
                                         status_text, stopped_status, write_status)
 
 from .common import BASE, LOCK, LOG, LOW_SPACE_TTL, RESULTS, STATUS, plain
 from .settings import AI_LABELS
 
 
-def engine_alive(pid, status):
-    """Return True if pid is the running FrameScout engine of status.
-
-    Checks the command line and that the process existed when status was written, so a
-    process (also another engine, e.g. with another --output) that got the pid of an ended
-    run later does not count.
-    """
+def engine_alive(pid):
+    """Return True if pid is a running FrameScout engine, by its command line."""
     try:
-        process = psutil.Process(pid)
-        return (any(part.endswith('framescout_engine.py') for part in process.cmdline())
-                and started_in_time(status, process.create_time()))
+        return any(part.endswith('framescout_engine.py') for part in psutil.Process(pid).cmdline())
     except psutil.Error:
         return False
 
@@ -39,7 +32,7 @@ def engine_alive(pid, status):
 def run_state():
     """Return (active, status) of the search in the results folder, whichever tab or session started it."""
     status = read_status(STATUS)
-    return run_active(status, lock_held(LOCK), lambda pid: engine_alive(pid, status)), status
+    return run_active(status, lock_held(LOCK), engine_alive), status
 
 
 def start_run(cmd, analyze_only=False):
@@ -57,7 +50,7 @@ def start_run(cmd, analyze_only=False):
         return 'A search is already running, or the storage is being cleaned up.'
     try:
         current = read_status(STATUS)
-        if run_active(current, False, lambda pid: engine_alive(pid, current)):
+        if run_active(current, False, engine_alive):
             return 'Another search is being started.'
         with LOG.open('w', encoding='utf-8', buffering=1) as log_handle:
             proc = subprocess.Popen(cmd, cwd=str(BASE), env=cache_env(), stdout=log_handle, stderr=subprocess.STDOUT)
@@ -86,7 +79,7 @@ def stop_run():
     proc = st.session_state.get('process')
     if proc is not None and proc.poll() is None:
         pids.append(proc.pid)
-    if status and isinstance(status.get('pid'), int) and engine_alive(status['pid'], status):
+    if status and isinstance(status.get('pid'), int) and engine_alive(status['pid']):
         pids.append(status['pid'])
     ended = end_processes(pids)
     if proc is not None:

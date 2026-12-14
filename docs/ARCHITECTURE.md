@@ -27,22 +27,29 @@ call the app production-ready.
   SigLIP).
 - Publishing the export (E24/E26) in one CPU smoke run; RAW, HEIC and RAW+JPEG pairs in CPU
   smoke runs (PR #26).
-- Installer download of the private Python (P5 part C) and the uninstall, both under `.tmp`.
-- The four `.sh` scripts (F47) in WSL2 (Ubuntu, x86_64) in a folder with blanks, `!`, `&` and
+- Installer download of the private Python (P5 part C) under `.tmp`.
+- The `.sh` scripts (F47) in WSL2 (Ubuntu, x86_64) in a folder with blanks, `!`, `&` and
   parentheses, with a stand-in `install_torch.py`: the Python download with its checksum (and a
-  wrong one), `.venv`, a repaired `.python`, the check, the start up to the missing Streamlit, the
-  uninstall with its exit code 3; and the test suite with that private Python.
+  wrong one), `.venv`, a repaired `.python`, the check, the start up to the missing Streamlit; and
+  the test suite with that private Python.
 - Stop, reload and a second browser tab during a search (A4/A5), once by hand.
 - The app with Streamlit `AppTest` (settings, profile forms, marks, cleanup, quick search,
   find similar) and in headless Edge (settings widgets, gallery, mark colors A49).
+- The app on Linux (WSL2, CPU) in headless Chrome on Windows (A58; generated photos, many of them
+  variants of two sample photos with people): page changes of the results, person crops with "Find
+  similar" (real CLIP vectors), "Clean up storage" with entries in every category and their
+  deletion, a search of 6,150 photos (about 5 min, 0 errors) with reload, second tab and time
+  estimate, the header at 420–1280 px (emulated widths) and the tooltips of the results toolbar.
+- The conversion of earlier names (I43) on Linux (WSL2): the app (`AppTest`) with an old
+  `profiles.json` and `settings.json`, and the engine's "Find similar" (`--like`, no model) on a
+  cache with only `Gesamtbild` rows and a `vorschaubilder/` folder.
 
 **Not runtime-tested**
 - A fresh `Install-FrameScout.bat` with PyTorch on it, `cuda`/`cu126` installs, other or several
-  GPUs, other Python versions, macOS, a second machine; on Linux CUDA and the uninstall (F48;
+  GPUs, other Python versions, macOS, a second machine; on Linux CUDA (F48;
   one full CPU search through the app ran in WSL2 on 2026-11-16: 4997 photos, no errors).
 - The first download of a model into an empty cache and the fallback after an incomplete cache
-  (E38); the time estimate (F12) of a live search; "Find similar" (F11) with real CLIP vectors
-  and in a real browser; an export stopped during its writes; closing the
+  (E38); an export stopped during its writes; closing the
   `Start-FrameScout.bat` window during a search; the unbound-photo check with a real
   disconnected drive or unmounted share (I44); HEIC from a real phone; RAW files without a usable preview.
 - The search quality of the three optional models (none is evaluated beyond the first AP@40
@@ -65,7 +72,7 @@ not run the frontend and cannot see CSS).
 | Shared logic | `framescout_core/` | one module per area, imported from the defining module (`__init__.py` is empty, I45); **standard library only** |
 | Scoring | `framescout_scoring/` | one file, `__init__.py` (a package, not a module, so that a leftover package folder of an older version cannot shadow it); **numpy only** |
 | Evaluation | `framescout_eval.py`, `assets/framescout_eval_page.html` | labelling and AP@k measurement of the search models |
-| Install and run | `Install-FrameScout.bat`, `install_torch.py`, `Start-FrameScout.bat`, `framescout_start.py`, `Check-FrameScout.bat`, `framescout_check.py`, `Uninstall-FrameScout.bat`, `framescout_uninstall.py`; the `.sh` scripts of the same names on Linux | see "Install, start, uninstall" |
+| Install and run | `Install-FrameScout.bat`, `install_torch.py`, `Start-FrameScout.bat`, `framescout_start.py`, `Check-FrameScout.bat`, `framescout_check.py`; the `.sh` scripts of the same names on Linux | see "Install, start, uninstall" |
 | Data | `requirements/`, `assets/profiles.example.json` | pins, examples |
 | Workflow | `.claude/skills/`, `.claude/settings.json`, `.github/` | see "Workflow permissions" |
 
@@ -109,11 +116,16 @@ user decision (a multilingual model is E21, a hold point).
 ### Photo folders and formats
 
 - A search covers a list of photo folders (A25). `distinct_folders` drops duplicates and
-  folders inside another listed folder (by normalized path and file identity); missing folders
+  folders inside another listed folder (by normalized path); missing folders
   are left out with a log line, it is an error only if none exists. An output folder equal to
-  or containing a photo folder is an error. `scan_each_folder` walks each real folder once by
-  identity (links into walked folders and loops add nothing; A28/A29), de-duplicates hard
-  links and file symlinks, and leaves out the output folder wherever it is reached. A photo is
+  or containing a photo folder is an error. `scan_each_folder` follows folder links and walks
+  each folder once by its resolved path (`realpath`; links into walked folders and loops add
+  nothing), and leaves out the output folder wherever its resolved path is reached. Known
+  limit: files are not de-duplicated, so a photo with a hard link or file link, or in a folder
+  reached by two paths that do not resolve to the same one (one share by drive letter and by
+  UNC path, a bind mount, a link the server of a share resolves), is searched once per path;
+  an output folder reached by such a path is scanned, and a loop of server-resolved links is
+  walked until the system rejects the path. A photo is
   named in galleries and `results.json` by `photo_name` (folder label plus relative path).
   Cache rows and marks are keyed by the absolute path.
 - Extensions come from `EXT`; Pillow reads JPEG, PNG, WebP, BMP, TIFF, AVIF, `pillow-heif` adds
@@ -122,8 +134,9 @@ user decision (a multilingual model is E21, a hold point).
 - RAW (E25): the embedded preview if its longer edge is at least `RAW_PREVIEW_MIN_EDGE` (1024),
   else a half-size sensor decode. A RAW file next to a same-named `.jpg/.jpeg/.heic/.heif`
   partner is skipped; if the partner cannot be analyzed, `RawFallback` analyzes the RAW file in
-  its place (E30). A truncated JPEG partner counts as failed when a RAW file exists (strict
-  decode, E46/E53/E57); truncated HEIF/AVIF always fail strictly (E59). Details are in the
+  its place (E30). A merely truncated JPEG partner decodes with its missing part gray and is
+  analyzed as it is (known limit: its RAW file is not used then); truncated HEIF/AVIF always
+  fail strictly (E59, per-thread strict loading in `framescout_images`). Details are in the
   docstrings of `framescout_images` and `RawFallback`.
 - Changing the RAW decoding needs an `ENGINE_TEMPLATE` bump (it changes embeddings).
 - Cache damage (E50): an error of the cache file itself while opening or storing stops the
@@ -189,12 +202,13 @@ are pinned in `tests/test_signature.py`.
   unchanged, so older versions read the same file.
 - Rows of other signatures are **never deleted automatically**, only by the user's cleanup (E7/E11).
   A renamed or moved photo is a new photo; its old row and mark stay until cleaned up (E8).
+- `PRAGMA user_version` 1 marks a cache whose crop labels are converted (see "Conversion of
+  earlier names"); the crop labels (`Full image`, `Person <n>`) are stored and shown as they are.
 
 ### Outputs
 
 One ranked gallery `<slug>.html` per profile (`profile_slugs`: ASCII transliteration, `-2`, `-3` on
-collisions), JPEG thumbnails in `results/thumbnails/` (older runs: `results/vorschaubilder/`, no
-longer written) and `file://` links to the originals. A photo whose thumbnail fails is skipped and
+collisions), JPEG thumbnails in `results/thumbnails/` and `file://` links to the originals. A photo whose thumbnail fails is skipped and
 lower ranks fill up to `--top`, so ranks are contiguous (E6/E12). An exported HTML file alone
 embeds no thumbnails: keep the output folder intact.
 
@@ -206,8 +220,9 @@ restores the previous content. A stop or failure while writing leaves the previo
 (E45).
 
 **Auto cleanup:** after publishing, still under the run lock, `auto_cleanup` removes stale
-temporary files (random 8-char suffix, at least `STALE_TEMP_AGE` = 60 s old by the results
-folder's file-system clock; the list is `cleanup._TEMP_FILE`) and thumbnails that neither
+temporary files (random 8-char suffix, at least `STALE_TEMP_AGE` = 60 s old by this PC's clock;
+the list is `cleanup._TEMP_FILE`; a share whose clock runs behind can make a file being written
+look stale, a known limit) and thumbnails that neither
 `results.json` nor any HTML in the output folder links (nothing is removed if one of them cannot
 be read). A failure is logged and never fails the run. `results/quick/` has its own cleanup after
 a quick search and is not touched by the cleanup of `results/`.
@@ -239,13 +254,12 @@ All of these are user data: never replace an unreadable file, never commit them.
 ### `profiles.json`
 
 ```json
-{"profiles": [{"name": "Red car", "franchise": "Vehicles",
+{"profiles": [{"name": "Red car", "context": "Vehicles",
                "features": "red bodywork, four wheels", "reference_images": [], "prompts": []}]}
 ```
 
-`franchise` is a legacy field name for the optional **Context / origin** (the CLI option
-`--character` is legacy too: keep backward compatibility). Reference paths are relative to the
-profile file's folder. The file is gitignored; the app creates it from `assets/profiles.example.json`
+`context` is the optional **Context / origin** (`franchise` before I43). Reference paths are
+relative to the profile file's folder. The file is gitignored; the app creates it from `assets/profiles.example.json`
 with `create_from_example`, which never overwrites. Every save keeps the previous file as
 `profiles.json.bak` (one generation; more: A30) under `profiles.json.lock`. The app reads it
 with its version on every rerun and a save is refused (`ProfilesChangedError`) if the file
@@ -259,8 +273,7 @@ removes the old names.
 
 In the project folder, gitignored. Only values that differ from the defaults are written
 (`default_settings`; the default photo folder therefore follows a moved project); unknown keys
-are kept; keys follow the CLI options: `photo_folders` (list; the legacy single `photo_folder` is
-read as a list of one and never written again), `device` (`auto|cpu|cuda`), `batch_size`,
+are kept; keys follow the CLI options: `photo_folders` (list), `device` (`auto|cpu|cuda`), `batch_size`,
 `low_priority`, `top`, `person_detection`, `max_persons`, `person_confidence`,
 `reference_weight`, `model`, `export_separator` (`comma|semicolon`, the CSV export's column
 separator, not an AI setting, F9) and `copy_folders` ({profile name: folder}, A17). `read_settings`
@@ -286,13 +299,40 @@ engine never writes it and the cleanup never deletes it (`NEVER_DELETED`). Write
 `marks.json.lock` and replace atomically; every write first copies the previous valid content to
 `marks.json.bak` (F1, one generation). `restore_marks` keeps a damaged file as
 `marks.json.broken-<date>` and restores the backup, only on the user's click. Marks of unbound
-photos or of deleted profiles are removed only by the cleanup categories the user ticks.
+photos are removed only by the cleanup category the user ticks.
 `require_profile` refuses a mark or copy-folder save for a name that is no longer in
 `profiles.json` (A33); rename and deletion of a profile move or delete its marks and copy folder
 under the same locks after `profiles.json` was saved (A22). Copying (`copy_photos`) is flat,
 never replaces a file and refuses targets inside a photo folder. The mark colors rely on
 Streamlit internals (`MARK_STYLE_STREAMLIT`: `tests/test_marks.py` fails when
 `requirements/constraints.txt` pins another Streamlit; re-check the selectors then).
+
+### Conversion of earlier names (I43)
+
+The code reads only the current names; `framescout_core.migration` converts the files of
+earlier versions once, and the old path is not read again:
+
+- `migrate_user_files` (the app, once per process before it reads them,
+  `framescout_ui.common.convert_user_files`): in `profiles.json` the field `franchise` becomes
+  `context` (a profile with both filled keeps both; an empty `context`, which the edit form writes
+  for a profile read with only `franchise`, takes the old value), in `settings.json` the single
+  `photo_folder` becomes `photo_folders` (a saved list wins; a non-string is dropped). A changed
+  file is first copied to `<name>.bak` under its save lock; a current, missing or unreadable file
+  is not touched (no lock); the check reads with retries like every read of these files; a
+  failure is logged to the console and retried at the next start.
+- `migrate_results` (the engine, under the run lock, right after `prepare_cache`): the crop label
+  `Gesamtbild` becomes `Full image` in one transaction, then `PRAGMA user_version = 1`; no file
+  backup (the cache is large and the transaction is all or nothing). A cache the update cannot
+  read (a damaged page) is rolled back, logged and tried again at the next run, so the search
+  still leaves out only the photos whose rows cannot be read. The thumbnails of
+  `results/vorschaubilder/` move into `results/thumbnails/` (one of the same name there is kept),
+  then the folder is removed; anything else in it stays and is logged (in every run, until it is
+  removed by hand).
+
+Known limits: a profiles file the app does not own (a CLI `--profiles` file elsewhere, an
+evaluation collection's) is not converted, so its `franchise` is an unknown key and the context
+is not used until it is renamed by hand; galleries that link `vorschaubilder/` lose their pictures
+until their next search; an older FrameScout version reads `context` as an unknown key.
 
 ### `results/` contents
 
@@ -302,7 +342,7 @@ Streamlit internals (`MARK_STYLE_STREAMLIT`: `tests/test_marks.py` fails when
 the project folder: `settings.json`, `profiles.json`, `photos/`, `references/`, `run.log`,
 `.cache/`, `.tmp/` (including `.tmp/eval/` of the evaluation tool), `.venv/`, `.python/`.
 `NEVER_DELETED` lists the files of the results folder that no cleanup may remove (e.g.
-`marks.json`, its `.bak` and lock files, `profiles.json.lock`).
+`marks.json`, its `.bak` and lock files, `profiles.json.lock`, `settings.json.bak`).
 
 ### Run lock and status file (A4/A5)
 
@@ -319,11 +359,14 @@ seconds. Additive fields keep `STATUS_FORMAT` 1 and older apps ignore them: `ana
 from the session's process handle, so a reload, another tab or another session shows the run and
 can stop it. `start_run` takes the lock, truncates `run.log`, spawns the engine, writes the
 `starting` status with the child's pid and releases the lock to the engine; a start while the
-lock is held or a `starting` status names a live engine (`engine_alive`: `psutil` command line
-and process creation time) is refused. On Windows the venv's `python.exe` is a launcher:
+lock is held or a `starting` status names a live engine (`engine_alive`: `psutil` command line)
+is refused. On Windows the venv's `python.exe` is a launcher:
 `Popen.pid` is the launcher, the pid in the status file the engine. Stop (`stop_run`) terminates
 both process trees, kills what is left after five seconds, waits for the lock and marks the status
-`interrupted`. The cleanup holds the same lock (`clean_up`, `check_cache`), so it is refused
+`interrupted`. Known limit: if a killed run left a status that is not final and its pid later
+belongs to another FrameScout engine (another `--output`, checkout or an evaluation run), that
+engine counts as this folder's run: Start and the cleanup are refused while it runs, and Stop
+terminates it. The cleanup holds the same lock (`clean_up`, `check_cache`), so it is refused
 during a search and the app shows "The storage is being cleaned up" meanwhile (A23).
 
 ## Storage cleanup
@@ -337,7 +380,7 @@ cache rows, marks, references and galleries. All deletes are permanent. Rules to
 - Categories (`CLEANUP_CATEGORIES`): temporary thumbnails, orphaned galleries (identified by
   `GALLERY_MARKER`; other HTML stays), unlinked thumbnails, cache rows of old settings, other
   settings and other models, references no profile uses, and the opt-in ones (default off):
-  cache rows and marks of unbound photos, marks of deleted profiles, damaged files set aside.
+  cache rows and marks of unbound photos, damaged files set aside.
   `results/quick/` and `results/exports/` are in no category.
 - "Unbound" means the photo no longer exists at its path, anywhere. The existence check
   (`cleanup._PathCheck`, simple rule since I44) probes each drive or share root once in a thread
@@ -353,8 +396,8 @@ cache rows, marks, references and galleries. All deletes are permanent. Rules to
 - Categories that need an unreadable file (`results.json`, `profiles.json`, `marks.json`, the
   cache) are not offered with the reason. `_remove_file` refuses every `NEVER_DELETED` name.
   Each step ends on its own error and goes to the summary's `skipped`.
-- The app's own temporary files in the project folder are removed once per start
-  (`project_temp_cleanup`, E44).
+- Temporary files a killed app leaves in the project folder (`profiles.json.<random>.tmp`,
+  `settings.json.<random>.tmp`) are not removed (known limit).
 
 ## Install, start, uninstall
 
@@ -393,18 +436,13 @@ cache rows, marks, references and galleries. All deletes are permanent. Rules to
   not answer holds the check up until the OS gives up; only the download folders are probed
   (`_download_needs`, `downloaded_models`). A write between two `disk_usage` calls can split one
   drive in two (a missed warning, never a wrong one).
-- **Uninstall** (`Uninstall-FrameScout.bat [--dry-run]`, on Linux `.sh`, P5 part B): runs with the private
-  `.python` (not with `.venv`'s Python, which cannot delete itself; without `.python` it only
-  names the folders to delete by hand), refuses while a search runs, the app holds its start lock
-  or `settings.json` is unreadable, lists what it deletes and what it keeps (`USER_DATA`: photos,
-  references, results with marks, profiles and backup, settings, `run.log`, `.tmp/eval`), and
-  deletes after the answer `yes`. Caches outside the folder are neither listed nor deleted. A
-  program running without these locks is not detected beforehand (I44): deleting goes on, a
-  file it holds open (Windows) or a read-only file ends in the failure list, the rest of
-  that folder is already gone (exit code 1, the private Python stays for another try). Exit
-  code 3: everything deleted except the private Python the script runs with; the `.bat`
-  removes it last. Program files themselves are not deleted.
-- **Linux** (F47): `Install-`, `Start-`, `Check-` and `Uninstall-FrameScout.sh` (bash, LF
+- **Uninstall:** there is no uninstaller; deleting the project folder uninstalls FrameScout. The
+  scripts and the app write into that folder (`.python`, `.venv`, `.cache`, `.tmp`, the user's
+  files) except for what the user guide lists as staying outside it: caches written without the
+  scripts' cache variables, the folders of a user's own cache variables, Streamlit's
+  `~/.streamlit/credentials.toml` (I58), and copy folders that lie outside it (photo folders
+  are only read).
+- **Linux** (F47): `Install-`, `Start-` and `Check-FrameScout.sh` (bash, LF
   endings by `.gitattributes`, mode 100755 in git) do what their `.bat` files do, with the same
   exit codes; `tests/test_linux_scripts.py` checks the shared lines and runs them on Linux.
   The private Python is python-build-standalone's `install_only_stripped` build of the same
@@ -421,11 +459,7 @@ cache rows, marks, references and galleries. All deletes are permanent. Rules to
   elsewhere; `paths.WINDOWS` is the one platform test of these decisions) and shows paths in
   the system's form; `CUDA_BUILDS` holds a Windows and a Linux driver minimum per build, and
   WSL (a kernel release with `microsoft`) uses the Windows ones, since its nvidia-smi reports the
-  Windows host's driver (`reports_windows_driver`; not verified on a GPU, F48); the uninstall
-  deletes `.venv/bin/python` and `.python/bin/python3` first and tells a running app only by
-  its start lock (`app_running`, on Windows too; a lock that only looks held gets the start
-  script's way out, `stale_lock_hint`): Linux deletes files in use, so a Python of the
-  environment running without that lock is not reported at all; the check takes a `home` of
+  Windows host's driver (`reports_windows_driver`; not verified on a GPU, F48); the check takes a `home` of
   `.python/bin` for the private Python `.python`.
 
 ## Environment variables, caches and offline loading
@@ -439,8 +473,7 @@ cache rows, marks, references and galleries. All deletes are permanent. Rules to
   engine therefore uses the worktree's own `.cache/`: smoke runs point the variables at the main
   checkout's `.cache/` to avoid a download.
 - Do not promise perfect portability or no residual files: some dependencies may write
-  user-level caches (the uninstall neither lists nor deletes them). Open: E39 (open_clip's URL
-  download ignores the variables), I25 (`framescout_eval.py` builds its own paths).
+  user-level caches, which deleting the project folder does not remove.
 - **Ultralytics (E27/E28):** `import_detector_class` sets `YOLO_OFFLINE=true` (turns off its
   analytics, Sentry and update checks; model downloads still work) and `YOLO_AUTOINSTALL=false`
   (no run-time pip installs) before the import, overriding a user's values, and restores the

@@ -161,6 +161,10 @@ have their own IDs in `docs/BACKLOG.md`. The roadmap lines of finished work are 
 - [x] **I54 – REST fallback for label changes when `gh pr edit` fails (workflow)** – done 2026-11-17, [PR #144](https://github.com/enqii/frame-scout/pull/144)
 - [x] **I55 – REST fallback for the PR description when `gh pr edit` fails (workflow)** – done 2026-11-17, [PR #147](https://github.com/enqii/frame-scout/pull/147)
 - [x] **I44 – Reduce defensive handling of rare cases, starting with the storage cleanup (simplification)** – done 2026-11-17, [PR #143](https://github.com/enqii/frame-scout/pull/143) (list), [PR #146](https://github.com/enqii/frame-scout/pull/146) (cleanup), [PR #148](https://github.com/enqii/frame-scout/pull/148) (uninstall), [PR #149](https://github.com/enqii/frame-scout/pull/149) (install check, free-space check)
+- [x] **I57 – Remove the own uninstaller (F56 (2))** – done 2026-12-08, [PR #167](https://github.com/enqii/frame-scout/pull/167)
+- [x] **I59 – Back up `profiles.json` only when a fast-forward touches it** – done 2026-12-08, [PR #168](https://github.com/enqii/frame-scout/pull/168)
+- [x] **I60 – Raise the `filelock` pin to 4.3.3 (Dependabot alerts 1–9)** – done 2026-12-08, [PR #169](https://github.com/enqii/frame-scout/pull/169)
+- [x] **I43 – Drop legacy names with one migration (simplification, breaking)** – done 2026-12-09, [PR #171](https://github.com/enqii/frame-scout/pull/171)
 
 ### Features (from [docs/IDEAS.md](IDEAS.md))
 
@@ -213,3 +217,4 @@ have their own IDs in `docs/BACKLOG.md`. The roadmap lines of finished work are 
 - [x] **F9 – A CSV export that Excel opens in columns in every locale** – done 2026-11-17, [PR #159](https://github.com/enqii/frame-scout/pull/159)
 - [x] **F53 – Score distribution per profile** – done 2026-11-17, [PR #160](https://github.com/enqii/frame-scout/pull/160)
 - [x] **I19 – The uninstall script never deletes user data** – closed 2026-11-17 in the triage: superseded by I57 (the own uninstaller is removed; uninstalling means deleting the folder)
+- [x] **A58 – Parts of A52 that the second pass could not check** – done 2026-12-08, [PR #165](https://github.com/enqii/frame-scout/pull/165); findings A60, A61

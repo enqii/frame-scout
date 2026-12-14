@@ -1,4 +1,4 @@
-"""The .sh scripts for Linux: the counterparts of the four .bat files.
+"""The .sh scripts for Linux: the counterparts of the three .bat files.
 
 The scripts are checked as text on every platform; on Linux they also run in a copy of the
 folder with stand-ins for the Python scripts they start (nothing is downloaded or installed).
@@ -17,10 +17,9 @@ import install_torch
 from framescout_core.cache_dirs import XDG_DERIVED, cache_paths
 from framescout_core.install_check import VERSION_FILE_PATTERN
 from framescout_core.portable_python import LINUX_PYTHON_SHA256, LINUX_PYTHON_URL, PRIVATE_PYTHON, PYTHON_VERSION
-from framescout_core.uninstall import PRIVATE_PYTHON_EXIT_CODE
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPTS = ('Install-FrameScout.sh', 'Start-FrameScout.sh', 'Check-FrameScout.sh', 'Uninstall-FrameScout.sh')
+SCRIPTS = ('Install-FrameScout.sh', 'Start-FrameScout.sh', 'Check-FrameScout.sh')
 # on Windows, "bash" may be the one of WSL or Git, which see other paths
 linux_only = pytest.mark.skipif(sys.platform == 'win32', reason='runs a .sh script with bash')
 # a folder path with blanks, "!", "&", "$" and parentheses: every use of it must be quoted
@@ -352,44 +351,3 @@ def test_check_without_any_python_names_the_installer(folder):
     result = run(folder, 'Check-FrameScout.sh')
     assert result.returncode == 1 and 'Run Install-FrameScout.sh; it installs both.' in result.stdout
 
-
-@linux_only
-def test_the_uninstaller_names_the_manual_steps_without_the_private_python(folder):
-    copy_script(folder, 'Uninstall-FrameScout.sh')
-    result = run(folder, 'Uninstall-FrameScout.sh')
-    assert result.returncode == 1 and 'There is no private Python in .python' in result.stdout
-    assert f'.python, .cache and .tmp in "{folder}"' in result.stdout and result.stderr == ''
-
-
-@linux_only
-def test_the_uninstaller_runs_the_script_with_the_private_python(folder):
-    copy_script(folder, 'Uninstall-FrameScout.sh')
-    python = stand_in_python(folder, f'{PRIVATE_PYTHON}/bin/python3')
-    stand_in_script(folder, 'framescout_uninstall.py')
-    result = run(folder, 'Uninstall-FrameScout.sh', '--dry-run', 'a b', environ={'FS_TEST_EXIT': '5'})
-    assert f"STAND-IN {python} ['--dry-run', 'a b'] 1 1 1" in result.stdout, result.stdout + result.stderr
-    assert result.returncode == 5  # the script's exit code is passed on
-    assert python.is_symlink()  # deleted only after exit code 3
-
-
-@linux_only
-def test_the_uninstaller_deletes_the_private_python_after_the_script_asked_for_it(folder):
-    copy_script(folder, 'Uninstall-FrameScout.sh')
-    stand_in_python(folder, f'{PRIVATE_PYTHON}/bin/python3')
-    stand_in_script(folder, 'framescout_uninstall.py')
-    result = run(folder, 'Uninstall-FrameScout.sh', environ={'FS_TEST_EXIT': str(PRIVATE_PYTHON_EXIT_CODE)})
-    assert result.returncode == 0 and 'The private Python (.python) was deleted too.' in result.stdout
-    assert not (folder / PRIVATE_PYTHON).exists()
-    assert Path(sys.executable).is_file()  # the link was deleted, not the Python it points to
-
-
-def test_the_uninstaller_deletes_nothing_else_and_python3_first():
-    lines = commands('Uninstall-FrameScout.sh')
-    run_line = index(lines, rf'^{re.escape(PRIVATE_PYTHON)}/bin/python3 -B -E -s framescout_uninstall\.py "\$@"$')
-    assert lines[run_line + 1:run_line + 3] == ['EXIT_CODE=$?',
-                                                f'if [ "$EXIT_CODE" -ne {PRIVATE_PYTHON_EXIT_CODE} ]; then exit '
-                                                '"$EXIT_CODE"; fi']
-    removals = [line for line in lines if line.startswith('rm ')]
-    # the installer's check looks for bin/python3: a .python whose deletion stopped halfway never looks complete
-    assert removals == [f'rm -f {PRIVATE_PYTHON}/bin/python3', f'rm -rf {PRIVATE_PYTHON}']
-    assert not any(re.match(r'export ', line) for line in lines)  # no cache or temp variables

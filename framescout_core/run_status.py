@@ -125,21 +125,6 @@ def stopped_status(status):
             'updated': _timestamp()}
 
 
-def started_in_time(status, create_time, tolerance=2.0):
-    """Return True if a process created at create_time (seconds since the epoch) can be the run of status.
-
-    The process of a run exists before its status is written (the app writes "starting"
-    after Popen, the engine its status after it started), so a process with the status's
-    pid that was created later got the pid after the run's process ended. The
-    tolerance covers the whole seconds of "started" and clock rounding.
-    """
-    try:
-        started = datetime.fromisoformat(status['started']).timestamp()
-    except (KeyError, TypeError, ValueError):
-        return False
-    return create_time <= started + tolerance
-
-
 def final_status(code, warnings=(), run='search'):
     """Return (phase, message) of the engine's final status for its exit code.
 
