@@ -195,17 +195,17 @@ analysis from 2026-10-20 (state v1.1), extended by every pull request since. IDs
       dependency (hold point). Found on 2026-11-12 in a simplification review.
       Triage 2026-11-13: decided separately and later; the UI rebuild P32–P37 stays within
       Streamlit. **Question:** Streamlit or a local server with an HTML frontend.
-- [ ] **A60 – A page change below the results grid leaves the view at the bottom:** after
+- [ ] `ready` **A60 – A page change below the results grid leaves the view at the bottom:** after
       "Next page", "Previous page" or "Go to the first undecided photo" below the grid, the
       scroll position stays where it was, so the user sees the last cards of the new page and
       has to scroll up through all 48 to reach its first one (at 420 px width about
       25,000 px). The page box above the grid does not have the problem. Found in the browser
       check of A58.
-- [ ] **A61 – "takes up to under 2 min" in the search summary:** with all photos analyzed, the
+- [ ] `ready` **A61 – "takes up to under 2 min" in the search summary:** with all photos analyzed, the
       line before a search reads "… writes the galleries, which takes up to under 2 min at
       the speed of earlier searches": the short duration "under 2 min"
       (`framescout_core/estimate.py`, `duration_text`) follows "up to". Found in the browser
-      check of A58.
+      check of A58. Triage 2026-12-14: goes away with the time estimate in roadmap P61 (F57 D).
 
 ### Installation / project
 
@@ -477,9 +477,10 @@ analysis from 2026-10-20 (state v1.1), extended by every pull request since. IDs
       `.claude/skills/triage/SKILL.md`. Risks: removing features users rely on. Decided
       2026-11-17: the list goes on the roadmap (P54). Decided 2026-11-17: line (2) (own
       uninstaller) is removed (I57, roadmap P57; done 2026-12-08 in PR #167); all other lines
-      stay open. **Question:**
+      stay open. Decided 2026-12-14: line (8) (time estimate) shrinks to "N of M photos" (F57 D,
+      roadmap P61). **Question:**
       which of the other numbered lines go or shrink. Size S (list, done in P54), then M–L per decision. Idea of 2026-11-17.
-- [ ] `decision` **F57 – Second simplification round after I44:** functions that grew through chains
+- [ ] `ready` **F57 – Second simplification round after I44:** functions that grew through chains
       of review follow-ups (rough line counts, tests about twice as many): (A) RAW fallback for
       truncated JPEG partners (E46 → E53 → E57, about 200 lines: `jpeg_scans_missing`, the
       per-thread strict loading in `framescout_images.py`, the truncated/retry part of
@@ -498,9 +499,173 @@ analysis from 2026-10-20 (state v1.1), extended by every pull request since. IDs
       `cleanup.py`, `marks.py`, `estimate.py`, `quick.py`, `run_status.py`, their tests, docs.
       Risks: (A) and (B) change which photos are analyzed or counted. Decided 2026-11-17: (C), (E), (F) go in
       roadmap P56, (A) and (B) in P58 (both remove); (D) stays open as `decision` (product
-      decision: keep or shrink the time estimate). (C), (E), (F) done 2026-12-08 in
+      decision: keep or shrink the time estimate). Decided 2026-12-14: (D) shrinks the time
+      estimate to a plain "N of M photos" progress (roadmap P61; A61 goes with it). (C), (E), (F) done 2026-12-08 in
       [PR #166](https://github.com/enqii/frame-scout/pull/166); (A), (B) done 2026-12-08 in
       [PR #170](https://github.com/enqii/frame-scout/pull/170) (the per-thread strict loading
       stays for E59's HEIF/AVIF). Size
       M (all letters: about 550 lines of code and 1,000–1,200 of tests less). Idea of
       2026-11-17.
+- [ ] `ready` **F58 – Show the generated search texts in the profile form:** name and context
+      become four generic English texts and the features two more (`generic_prompts`), but the
+      form never shows them, so users repeat them in custom texts or do not see why a nickname
+      ranks poorly. Sketch: a collapsed, read-only "What FrameScout searches for" under the
+      profile fields lists the generated and custom texts exactly as the engine encodes them,
+      built with the same `framescout_core.profiles` function (one function, so preview and
+      engine cannot drift). Affected: `framescout_ui/profiles.py` (the engine only if the
+      function is not shared yet), user guide "Search profiles". Risks: a longer profile tab
+      (A50), so collapsed; it must not look editable. Hold point: none. Size S. Ideas of
+      2026-11-23 (2) and 2026-12-14 (2).
+- [ ] `ready` **F59 – Duplicate a profile:** trying a variant means re-entering every field and
+      uploading the references again. Sketch: "Duplicate" creates "<name> (copy)" (next free
+      name and slug) with the same fields; reference images are copied under new unique names
+      into the new profile's folder, never shared; marks are not copied. Saved through the
+      locked profile save (A13, A30). Affected: `framescout_ui/profiles.py`,
+      `framescout_core/profiles.py`, `framescout_core/references.py` (tested with `tmp_path`),
+      user guide. Risks: never overwrite an existing reference or profile; a failed copy must not
+      leave a half-created profile. Hold point: none. Size S. Ideas of 2026-11-23 (3) and
+      2026-12-07 (5).
+- [ ] `decision` **F60 – "Must also show" texts per profile (AND search):** custom texts are
+      combined by their best match (OR), so "dog on a beach" ranks dogs anywhere and empty
+      beaches high. Sketch: an optional second text list per profile, scored in
+      `framescout_scoring` as the minimum of the z-scored similarities (on the full image, since
+      a person crop rarely shows the second motif), combined with the main text score; encoded
+      like custom prompts, no cache change. Affected: `framescout_scoring`, `framescout_engine.py`,
+      `framescout_core/profiles.py` (validation, `search_fingerprint`), `framescout_ui/profiles.py`,
+      `assets/profiles.example.json`, ARCHITECTURE "Scoring", user guide, tests. Risks: the gain
+      over one well-written sentence is unproven; the min may bury photos with one small motif.
+      **Question:** design it together with F6 ("not this"), one mechanism for both; search
+      quality (evaluation set first) and `profiles.json` schema are hold points. Size M. Ideas
+      of 2026-11-23 (5), 2026-12-07 (6) and 2026-12-14 (5).
+- [ ] `decision` **F61 – Matches per folder in the results:** in a library sorted by shoot or
+      event the user wants to know which folders contain the motif; a flat grid of 150 cards
+      over 40 folders hides it. Sketch: a collapsed "By folder" list (first path level below each
+      photo folder, count of shown cards, best rank), sorted by count; a click filters the grid
+      (display-time filter like "Hide photos marked as no match"); hidden when there is one
+      folder only. No engine or format change. Affected: `framescout_ui/results.py`, a grouping
+      helper in `framescout_core/results.py` (tested), user guide. Risks: counts only the top N
+      (say so); a filtered grid reflows pages (A24). **Question:** placement in the results
+      toolbar (UX). Size S–M. Ideas of 2026-12-07 (2) and 2026-12-14 (3).
+- [ ] `ready` **F62 – Leave out system, recycle bin and thumbnail cache folders in the photo
+      scan:** USB disks and NAS shares hold `$RECYCLE.BIN`, `System Volume Information`, `@eaDir`
+      (Synology thumbnails) and `.Trash-<uid>`; the scan walks them, so deleted photos and
+      low-resolution copies come back as results. Sketch: a short fixed list of folder names the
+      scan never enters, unless the user chose that folder itself; the scan's log line names how
+      many were left out. No setting (own exclusions stay F8). Affected:
+      `framescout_core/photos.py`, `framescout_core/names.py`, a scan test, ARCHITECTURE (search
+      pipeline), user guide. Risks: real photos in a folder of that name are no longer searched,
+      so the list names only folders that tools write themselves; their cache rows stay until
+      "Clean up storage". Hold point: none (list decided in triage 2026-12-14). Size S. Idea of
+      2026-11-30 (1).
+- [ ] `ready` **F63 – Report search texts that the search model cuts off:** CLIP reads at most 77
+      tokens (SigLIP fewer) and open_clip silently cuts the rest, so a long custom text or
+      features field searches for less than written. Sketch: the engine counts the tokens with
+      the tokenizer it already loads and logs per profile which texts were cut and the last
+      words kept; the app shows the line like other engine warnings. Affected:
+      `framescout_engine.py`, user guide (writing search texts). Risks: open_clip and Hugging
+      Face tokenizers report lengths differently (one small helper per kind; a pure helper on
+      token lists is testable without torch). Hold point: none (message only). Size S. Idea of
+      2026-11-30 (2).
+- [ ] `ready` **F64 – Ask before searching a whole drive or the user profile folder:** choosing
+      `C:\`, `D:\` or `%USERPROFILE%` by mistake analyzes program icons and browser caches, grows
+      the cache by gigabytes and fills the results with screenshots. Sketch: when a photo folder
+      is a drive root or the home folder itself, the start button asks once for a confirmation;
+      subfolders are never asked about; the CLI is unchanged. Affected:
+      `framescout_core/photos.py` or `paths.py` (a pure check, tested), `framescout_ui/run.py`,
+      user guide. Risks: a dedicated photo disk sees one extra question. Hold point: none. Size
+      S. Idea of 2026-11-30 (7).
+- [ ] `ready` **F65 – Undo the last mark:** with "Hide photos marked as no match" on, a mis-click
+      on "No" makes the photo vanish at once (A24 reflow), and finding it means paging through
+      the results. Sketch: the last few mark changes of the session stay in `st.session_state`;
+      "Undo last mark" in the results toolbar writes the old state back through the marks API
+      under its lock, skipping with a notice if the mark changed in between (another tab).
+      Nothing new on disk; lost on a browser reload (tooltip); not in the HTML gallery. Affected:
+      `framescout_ui/results.py`, `framescout_ui/marks.py`, possibly a helper in
+      `framescout_core/marks.py` (tested), user guide. Hold point: none. Size S. Idea of
+      2026-12-07 (1).
+- [ ] `ready` **F66 – Keep the log of the previous run:** `start_run` truncates `run.log`, so a
+      quick second try erases the log of the failure. Sketch: rename `run.log` to
+      `run.previous.log` before the start (replacing the older one); the run area offers both;
+      "Clean up storage" treats it like `run.log`. If the rename fails (file held open on
+      Windows), the run starts as today with a notice. Affected: `framescout_ui/run.py`,
+      `framescout_core/cleanup.py`, `.gitignore`, ARCHITECTURE (run lock and status, user files),
+      user guide; `CLAUDE.md` names the new user file. Hold point: none. Size S. Idea of
+      2026-11-30 (6).
+- [ ] `ready` **F67 – Copy a diagnostic summary for a bug report, with personal paths removed:**
+      reporting a problem means collecting versions, device, model and the end of `run.log` by
+      hand, and `run.log` holds absolute photo paths and the user name. Sketch: "Copy diagnostic
+      summary" next to "Check installation" shows a code box with the version file,
+      Python/torch/torchvision versions, CUDA and GPU name, model, person detection, photo count
+      and the last ~50 log lines, with the home folder, photo folders and project folder replaced
+      by `%USERPROFILE%`, `<photos-1>`, `<project>`; nothing is sent anywhere. Affected:
+      `framescout_core/install_check.py` (redaction tested), the check area in `framescout_ui`,
+      user guide. Risks: redaction cannot catch every personal string (file or profile names);
+      the UI says "check the text before posting it". Hold point: none. Size S. Idea of
+      2026-11-23 (1).
+- [ ] `ready` **F68 – An install log for failed installs:** when `Install-FrameScout.bat` fails,
+      the reason scrolls past in a console the user closes. Sketch: the installer writes its
+      steps and the pip/download output to `install.log` (one previous run kept as
+      `install.log.1`) and the final error names the file; same in `Install-FrameScout.sh`; the
+      user guide's troubleshooting points to it and asks to remove the user name before sharing.
+      Affected: `Install-FrameScout.bat`/`.sh`, `install_torch.py` (tee-like pass-through, so
+      progress bars stay visible), `.gitignore`, user guide, ARCHITECTURE (project folder).
+      Risks: batch redirection can hide progress; the log holds local paths. Not on the roadmap:
+      the `.bat` change needs a Windows check. Size S. Idea of 2026-12-07 (7).
+- [ ] `ready` **F69 – Free disk space check before copying matches:** copying hundreds of
+      full-size or RAW photos to a nearly full drive fails photo by photo after part of the work.
+      Sketch: before "Copy to folder", sum the sizes of the photos not already in the target (by
+      name and size, "about") and call `framescout_core.disk_space.low_space` for the target; if
+      too low, say how much is needed and free and let the user copy anyway. Affected:
+      `framescout_core/copying.py` (tested with `tmp_path`), `framescout_ui/copy_export.py`, user
+      guide. Risks: free space on network shares can be reported wrong (warn, never block). Hold
+      point: none. Size S. Idea of 2026-12-14 (6).
+- [ ] `hardware` **F70 – A smaller batch instead of a failed run when the GPU runs out of memory:**
+      `--batch-size` is fixed, so a CUDA out-of-memory error on a small GPU stops the run after
+      minutes. Sketch: the embedding loop catches `torch.cuda.OutOfMemoryError`, empties the CUDA
+      cache, halves the batch size for the rest of the run and repeats the failed batch (at 1 the
+      error stands); the log names the new size. Affected: `framescout_engine.py`, ARCHITECTURE
+      (known quirks), user guide. Risks: a half-finished batch must not be cached twice or
+      skipped. Hold point: verifiable only on an NVIDIA GPU (home PC). Size S–M. Idea of
+      2026-11-30 (3).
+- [ ] `hardware` **F71 – Keep the PC awake during a long search:** Windows' sleep timer suspends a
+      PC during an hours-long CPU analysis, so an overnight search may not progress. Sketch:
+      while analyzing, the engine calls `SetThreadExecutionState(ES_CONTINUOUS |
+      ES_SYSTEM_REQUIRED)` through `ctypes` and clears it at the end or on a stop (the display
+      may turn off); no effect on Linux/WSL; a setting "Keep the PC awake while analyzing"
+      (default on) passes `--keep-awake`/`--no-keep-awake` (additive CLI option). Affected:
+      `framescout_engine.py`, settings and command line in `framescout_core`,
+      `framescout_ui/settings.py`, user guide, ARCHITECTURE. Risks: a laptop on battery drains.
+      Hold point: runtime check on Windows (home PC). Size S. Idea of 2026-12-07 (4).
+- [ ] `decision` **F72 – Try a profile on a sample before the full analysis:** on a first search
+      over tens of thousands of photos the CPU analysis runs for hours before the user sees
+      whether the profile finds anything. Sketch: `--sample N` (default off) picks N photos at
+      random (fixed seed per folder list, so a retry reuses the cached ones), analyzes and ranks
+      only them, labelled "sample of N of M photos"; the app offers "Try on 500 photos" next to
+      Start; the rows are normal cache rows. Affected: `framescout_engine.py`, settings command
+      line and run status in `framescout_core`, `framescout_ui`, CLI contract tests,
+      `docs/DEVELOPMENT.md`, user guide. Risks: z-scores over a sample are noisier; a sample
+      result replaces `results.json` and must not be mistaken for a full one. **Question:**
+      worth a new CLI option and button (additive)? Size M. Idea of 2026-12-07 (3).
+- [ ] `decision` **F73 – Reference weight per profile:** `reference_weight` is global, but one
+      profile has sharp photos of the motif and another has artwork whose match to photos is
+      weak. Sketch: an optional per-profile weight (shown only with references) overriding the
+      global setting; `search_fingerprint` and `results.json` record the weight used. Affected:
+      `framescout_core/profiles.py`, `framescout_ui/profiles.py`, `framescout_engine.py`,
+      `framescout_scoring`, `assets/profiles.example.json`, ARCHITECTURE, user guide, tests.
+      Risks: one more knob in a long form (A50, F56). **Question:** `profiles.json` schema
+      (additive) and a ranking change are hold points. Size S–M. Idea of 2026-12-14 (4).
+- [ ] `decision` **F74 – "No match" for the rest of a page, with undo:** marking 20+ wrong cards
+      per page one by one makes users stop marking. Sketch: "Mark the open photos of this page
+      as no match" in the results toolbar touches only open photos (never a match), in one
+      atomic write, followed by an undo notice kept in `st.session_state`. Affected:
+      `framescout_ui/results.py`, `framescout_ui/marks.py`, `framescout_core/marks.py`
+      (several marks at once, tested), user guide. Risks: one mis-click changes many marks
+      (marks are user data); the page reflows (A24). **Question:** another toolbar button (UX);
+      builds on F65's undo. Size S–M. Idea of 2026-11-30 (5).
+- [ ] `minor` **F75 – Which search texts actually find something:** a custom text that never wins
+      still costs a query. Sketch: a collapsed line per search text above a profile's results
+      ("best text for 37 of the top 150"), counted at display time from the cards'
+      `best_query`; texts at 0 get "may not help this search" (never "remove"). Affected:
+      `framescout_ui/results.py`, a counting helper in `framescout_core/results.py` (tested),
+      user guide. Risks: 0 wins does not mean useless; quick search and older results show
+      nothing. Hold point: none. Size S. Idea of 2026-12-14 (1).

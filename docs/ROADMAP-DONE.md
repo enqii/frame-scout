@@ -336,3 +336,28 @@ decision in PR #14):
 ### P52 – Score distribution (added 2026-11-17)
 - [x] Collapsed score histogram per profile with an additive `results.json` field (F53; kind
       `code`; the caption says scores are relative heuristics) – 2026-11-17 ([#160](https://github.com/enqii/frame-scout/pull/160))
+
+### P55 – Browser check of the interface (added 2026-11-17)
+- [x] Check the open parts of A52, A53 and A54 in a real browser: page change of the
+      results, "Clean up storage" with entries, person crops, a long run, the state line at
+      narrow widths (A58; kind `docs`) (done 2026-12-08; findings A60, A61)
+
+### P56 – Simplify without losing a feature (added 2026-11-17)
+- [x] Remove the leftovers in `cleanup.py`, the quick search and `run_status.py`: no
+      feature lost (F57 C, E, F; kind `code`) (done 2026-12-08 in PR #166)
+
+### P57 – Remove the own uninstaller (added 2026-11-17)
+- [x] Remove `framescout_uninstall.py`, `framescout_core/uninstall.py`,
+      `Uninstall-FrameScout.bat/.sh` and their tests; README and user guide say that
+      uninstalling means deleting the folder, and what stays outside it (I57, F56 (2); kind
+      `code-risky`; I19 is closed by it) (done 2026-12-08 in PR #167; finding I58)
+
+### P58 – Simplify the photo scan and the RAW fallback (added 2026-11-17)
+- [x] Remove the RAW fallback for truncated JPEGs and the path identities of the photo
+      scan (F57 A, B; kind `code`) (done 2026-12-08 in PR #170)
+
+### P59 – Drop the legacy names (added 2026-11-17)
+- [x] One migration with a backup, then remove `Gesamtbild`, `results/vorschaubilder/`,
+      `LEGACY_PHOTO_FOLDER`, the profile field `franchise` and the CLI option `--character`
+      (I43; kind `code-risky`; breaking: `profiles.json` schema and CLI, decided 2026-11-17)
+      (done 2026-12-09 in PR #171)
