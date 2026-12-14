@@ -10,7 +10,7 @@ import pytest
 from framescout_core.names import AVIF_EXT, EXT, HEIF_EXT, RAW_EXT
 from framescout_core.paths import script
 from framescout_core.photos import (ALL_DECODERS, Decoders, PhotoScan, RAW_FLIP_TRANSPOSE, RAW_PREVIEW_MIN_EDGE,
-                                    RawFallback, available_decoders, distinct_folders, folder_labels, join_scans,
+                                    RawFallback, available_decoders, broad_folders, distinct_folders, folder_labels, join_scans,
                                     missing_decoder, missing_folders_message, output_folder_problem,
                                     photo_name, raw_fallbacks, raw_preview_transpose, raw_preview_usable,
                                     remembered_scans, scan_each_folder, scan_folders, scan_photos, skipped_lines,
@@ -563,6 +563,50 @@ def test_scan_of_a_missing_folder_is_empty(tmp_path):
     assert scan_photos(tmp_path / 'gone') == PhotoScan([], [], collections.Counter())
 
 
+# --- system folders ---
+
+def test_scan_leaves_out_system_recycle_bin_and_thumbnail_folders(tmp_path):
+    # deleted photos and thumbnail copies would come back as results
+    photo = touch(tmp_path / 'event' / 'a.jpg')
+    touch(tmp_path / '$RECYCLE.BIN' / 'S-1-5-21' / '$RABC.jpg')
+    touch(tmp_path / 'System Volume Information' / 'x.jpg')
+    touch(tmp_path / 'event' / '@eaDir' / 'a.jpg' / 'SYNOPHOTO_THUMB_XL.jpg')
+    touch(tmp_path / '.Trash-1000' / 'files' / 'old.jpg')
+    touch(tmp_path / 'usb' / '$recycle.bin' / 'case.mov')  # names ignore case
+    scan = scan_photos(tmp_path)
+    assert scan.paths == [photo]
+    assert scan.unsupported == collections.Counter()
+    assert scan.system_folders == 5
+    # a folder of a similar name is searched
+    other = touch(tmp_path / 'eaDir' / 'b.jpg')
+    assert scan_photos(tmp_path).paths == [other, photo]
+
+
+def test_scan_searches_a_system_folder_the_user_chose_itself(tmp_path):
+    photo = touch(tmp_path / '@eaDir' / 'a.jpg')
+    scan = scan_photos(tmp_path / '@eaDir')
+    assert scan.paths == [photo] and scan.system_folders == 0
+
+
+def test_join_scans_adds_up_the_system_folders(tmp_path):
+    touch(tmp_path / 'one' / '@eaDir' / 'a.jpg')
+    touch(tmp_path / 'two' / '@eaDir' / 'b.jpg')
+    touch(tmp_path / 'two' / '$RECYCLE.BIN' / 'c.jpg')
+    one, two = scan_each_folder([tmp_path / 'one', tmp_path / 'two'])
+    assert (one.system_folders, two.system_folders) == (1, 2)
+    assert join_scans([one, two]).system_folders == 3
+
+
+# --- whole drives and the home folder ---
+
+def test_broad_folders_are_drive_roots_and_the_home_folder(tmp_path):
+    home = tmp_path / 'home'
+    root = Path(Path.cwd().anchor)
+    assert broad_folders([root, home, home / 'Pictures', tmp_path], home) == [root, home]
+    assert broad_folders([home / 'Pictures'], home) == []
+    assert broad_folders([], home) == []
+
+
 # --- skipped_lines ---
 
 def scan_of(raw_pairs=(), **unsupported):
@@ -596,6 +640,11 @@ def test_skipped_lines_shorten_a_long_extension_list():
     assert line.startswith(f'{sum(unsupported.values())} files skipped (unsupported extension): .x0 10, .x1 9, ')
     assert '.x4 6' in line and '.x5' not in line
     assert line.endswith(', 3 more extensions.')
+
+
+def test_skipped_lines_name_the_system_folders_left_out():
+    line, = skipped_lines(PhotoScan([], [], collections.Counter(), {}, 3))
+    assert line.startswith('3 ')
 
 
 def test_skipped_lines_both_kinds():
