@@ -184,7 +184,7 @@ with search_tab:
         st.warning(plain(start_blocked))
     # a listed folder that is a whole drive or the home folder: a search or an analysis there
     # also analyzes program icons, browser caches and screenshots, so its start asks once
-    # per browser session and folder list (ask_broad). The quick search and "Find similar"
+    # per browser session and set of these folders (ask_broad), whatever other folders are listed. The quick search and "Find similar"
     # analyze nothing and never ask
     broad = broad_folders(existing, Path.home().resolve())
     broad_key = tuple(map(str, broad))

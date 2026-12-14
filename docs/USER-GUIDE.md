@@ -189,12 +189,13 @@ Recycle bins, system folders and thumbnail caches below a photo folder are left 
 `.Trash-<number>` (Linux trash on removable drives), whatever the case of their names. They
 hold deleted photos and small copies that would otherwise come back as results; the tab and
 the search log say how many were left out. A folder of such a name that you list yourself
-is searched.
+is searched, also when a folder above it is listed too.
 
 A photo folder that is a whole drive (e.g. `D:\`) or your home folder (`%USERPROFILE%`)
 also contains program icons, browser caches and screenshots. **Start search** and
 **Analyze photos now** therefore ask once before they search it ("Yes, start the
-search"); the answer holds for the browser session until the folder list changes. A
+search"); the answer holds for the browser session as long as the same drives and home
+folder are listed. A
 subfolder is never asked about, nor are the quick search and "Find similar", which analyze
 nothing; the command line does not ask.
 
