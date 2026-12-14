@@ -1,4 +1,4 @@
-"""The status file of a search run and how the app reads it."""
+"""The status file of a search run, how the app reads it, and the summary the app shows before a run."""
 import json
 import time
 from datetime import datetime
@@ -225,14 +225,14 @@ def _phase_text(status, phase):
         return label
     if phase == 'analyzing':
         new, cached, errors = (_count(status, k) or 0 for k in ('new', 'cached', 'errors'))
-        return f'{label}: {done:,} of {total:,} photos · {new:,} new · {cached:,} from cache · {errors:,} errors'
+        return f'{label}: {done:,} of {_counted(total, "photo")} · {new:,} new · {cached:,} from cache · {errors:,} errors'
     if phase == 'exporting':
-        return f'{label}: {done:,} of {total:,} matches'
-    return f'{label}: {done:,} of {total:,} photos'
+        return f'{label}: {done:,} of {_counted(total, "match")}'
+    return f'{label}: {done:,} of {_counted(total, "photo")}'
 
 
-def _photos(count):
-    return f'{count:,} photo' + ('' if count == 1 else 's')
+def _counted(count, noun):
+    return f'{count:,} {noun}' + ('' if count == 1 else 'es' if noun.endswith('ch') else 's')
 
 
 def start_summary(photos, analyzed, analysis=False):
@@ -258,6 +258,6 @@ def start_summary(photos, analyzed, analysis=False):
                 + ' Photos added to the folders since they were counted are counted after "Recount"; the analysis '
                   'finds them either way.')
     if not todo:
-        return (f'{_photos(photos)} found, all already analyzed with these settings: the search only ranks them '
+        return (f'{_counted(photos, "photo")} found, all already analyzed with these settings: the search only ranks them '
                 'and writes the galleries.')
-    return f'{_photos(photos)} found · {analyzed:,} already analyzed with these settings · {todo:,} to analyze.'
+    return f'{_counted(photos, "photo")} found · {analyzed:,} already analyzed with these settings · {todo:,} to analyze.'
