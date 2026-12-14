@@ -11,7 +11,7 @@ import pytest
 from framescout_core.locks import RunLock, lock_held
 from framescout_core.run_status import (ALL_ANALYZED, FINAL_PHASES, LOADING_DETECTOR, NOTHING_NEW, RUN_LOCK, RUN_STATUS,
                                         StatusReporter, analysis_only, analysis_result_text, final_status,
-                                        nothing_new_message, read_status, run_active, run_name,
+                                        nothing_new_message, read_status, run_active, run_name, start_summary,
                                         status_fraction, status_text, stopped_status, write_status)
 
 REPO = Path(__file__).resolve().parents[1]
@@ -236,39 +236,21 @@ def test_the_status_file_is_json_with_a_format_version(tmp_path):
     assert data['format'] == 1
 
 
-def test_a_new_run_keeps_the_throughput_of_earlier_runs_but_not_their_rate(tmp_path):
-    # the run tab's duration before the start needs the speed of an earlier search, also
-    # after a search that analyzed nothing new
-    path = tmp_path / RUN_STATUS
-    record = {'signature': 's', 'device': 'cpu', 'per_minute': 30.0}
-    write_status(path, {'pid': 1, 'phase': 'finished', 'rate': 31.0, 'throughput': [record, 'broken'], 'done': 9})
-    StatusReporter(path, 2).update('starting')
-    StatusReporter(path, 3).update('scanning')  # the engine takes over the app's "starting"
-    status = read_status(path)
-    assert status['throughput'] == [record]
-    assert status['rate'] is None and status['done'] == 0 and status['pid'] == 3
+# --- start_summary: what the run tab says before "Start search" and "Analyze photos now" ---
+
+def test_start_summary_counts_the_photos_to_analyze():
+    for analysis in (False, True):
+        text = start_summary(5000, 3200, analysis)
+        assert '5,000 photos found' in text and '3,200 already analyzed' in text and '1,800 to analyze' in text
+    # more analyzed photos than counted (e.g. photos deleted since) leave nothing to analyze
+    assert 'to analyze' not in start_summary(5000, 5200)
+    assert 'to analyze' not in start_summary(5000, 5000, analysis=True)
 
 
-def test_a_first_run_or_an_unreadable_status_has_no_throughput(tmp_path):
-    path = tmp_path / RUN_STATUS
-    StatusReporter(path, 1).update('loading')
-    assert read_status(path)['throughput'] == []
-    assert read_status(path)['finishing'] == {} and read_status(path)['thumbnails'] is None
-    path.write_text('{"broken', encoding='utf-8')
-    StatusReporter(path, 1).update('loading')
-    assert read_status(path)['throughput'] == []
-    assert read_status(path)['finishing'] == {}
-
-
-def test_a_new_run_keeps_the_speed_of_scoring_and_thumbnails_but_not_their_plan(tmp_path):
-    # the estimate of what follows the analysis needs an earlier search's speeds
-    path = tmp_path / RUN_STATUS
-    write_status(path, {'pid': 1, 'phase': 'finished', 'thumbnails': 300,
-                        'finishing': {'scoring': 900.0, 'thumbnails': 0, 'x': 1.0}})
-    StatusReporter(path, 2).update('starting')
-    status = read_status(path)
-    assert status['finishing'] == {'scoring': 900.0}
-    assert status['thumbnails'] is None
+def test_start_summary_without_photos_does_not_call_them_analyzed():
+    for analysis in (False, True):
+        text = start_summary(0, 0, analysis)
+        assert 'No supported photos found' in text and 'analyzed' not in text
 
 
 # --- run_active: is a search running in this output folder? ---
@@ -307,13 +289,13 @@ def test_final_or_missing_status_without_the_lock_is_not_active():
 
 def test_analysis_progress_names_new_cached_and_errors():
     status = {'phase': 'analyzing', 'done': 25, 'total': 4997, 'new': 20, 'cached': 4, 'errors': 1}
-    assert status_text(status) == 'Analyzing photos: 25/4,997 · 20 new · 4 from cache · 1 errors'
+    assert status_text(status) == 'Analyzing photos: 25 of 4,997 photos · 20 new · 4 from cache · 1 errors'
     assert status_fraction(status) == pytest.approx(25 / 4997)
 
 
 def test_later_phases_have_their_own_progress():
-    assert status_text({'phase': 'scoring', 'done': 3, 'total': 10}) == 'Scoring photos: 3/10'
-    assert status_text({'phase': 'exporting', 'done': 5, 'total': 150}) == 'Writing galleries: 5/150 matches'
+    assert status_text({'phase': 'scoring', 'done': 3, 'total': 10}) == 'Scoring photos: 3 of 10 photos'
+    assert status_text({'phase': 'exporting', 'done': 5, 'total': 150}) == 'Writing galleries: 5 of 150 matches'
     assert status_fraction({'phase': 'exporting', 'done': 5, 'total': 150}) == pytest.approx(5 / 150)
 
 
@@ -328,7 +310,7 @@ def test_a_running_phase_shows_the_message_of_the_run():
     # a repeat search on an analyzed folder ranks only, without loading the detector
     assert NOTHING_NEW == 'Nothing new to analyze – ranking only'
     status = {'phase': 'scoring', 'done': 3, 'total': 10, 'message': NOTHING_NEW}
-    assert status_text(status) == f'Scoring photos: 3/10 · {NOTHING_NEW}'
+    assert status_text(status) == f'Scoring photos: 3 of 10 photos · {NOTHING_NEW}'
     assert status_text({'phase': 'exporting', 'message': NOTHING_NEW}) == f'Writing galleries · {NOTHING_NEW}'
 
 
@@ -343,7 +325,7 @@ def test_the_detector_load_keeps_the_analysis_progress(tmp_path):
     status.update(message=LOADING_DETECTOR, force=True)
     loading = read_status(path)
     assert (loading['phase'], loading['done'], loading['total']) == ('analyzing', 4, 10)
-    counts = 'Analyzing photos: 4/10 · 0 new · 4 from cache · 0 errors'
+    counts = 'Analyzing photos: 4 of 10 photos · 0 new · 4 from cache · 0 errors'
     assert status_text(loading) == f'{counts} · {LOADING_DETECTOR}'
     assert status_fraction(loading) == pytest.approx(0.4)
     status.update(message=None, force=True)
@@ -478,7 +460,7 @@ def test_the_status_of_an_analysis_starts_as_an_analysis():
     assert status_text({'phase': 'starting'}) == 'Starting the search'
     # the other phases read the same as a search's
     status = {'phase': 'analyzing', 'done': 25, 'total': 50, 'new': 20, 'cached': 4, 'errors': 1, 'analyze_only': True}
-    assert status_text(status) == 'Analyzing photos: 25/50 · 20 new · 4 from cache · 1 errors'
+    assert status_text(status) == 'Analyzing photos: 25 of 50 photos · 20 new · 4 from cache · 1 errors'
     assert status_text({'phase': 'analyzing', 'analyze_only': True, 'message': ALL_ANALYZED}) == \
         f'Analyzing photos · {ALL_ANALYZED}'
 

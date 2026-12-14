@@ -5,7 +5,6 @@ from datetime import datetime
 from pathlib import Path
 
 from ._common import _replace_with_retry
-from .estimate import stored_finishing, stored_throughput
 
 
 # One search at a time per output folder: the engine holds RUN_LOCK in the output
@@ -64,16 +63,9 @@ class StatusReporter:
         self.path = Path(path)
         self.interval, self.clock, self.retries, self.retry_delay = interval, clock, retries, retry_delay
         started = _timestamp()
-        # rate: photos per minute of this run's analysis (None until measured); throughput:
-        # the speed of earlier runs per settings, kept from the file this run replaces;
-        # thumbnails: the gallery thumbnails this run plans at most (None until known);
-        # finishing: the speeds of scoring and thumbnails, also kept
-        previous = read_status(self.path) or {}
         self.state = {'format': STATUS_FORMAT, 'pid': pid, 'phase': None, 'started': started, 'updated': started,
                       'done': 0, 'total': 0, 'new': 0, 'cached': 0, 'errors': 0,
-                      'exit_code': None, 'message': None, 'rate': None,
-                      'throughput': stored_throughput(previous.get('throughput')), 'thumbnails': None,
-                      'finishing': stored_finishing(previous.get('finishing'))}
+                      'exit_code': None, 'message': None}
         if analyze_only:
             self.state['analyze_only'] = True
         self._written = None  # clock() of the last successful write
@@ -233,7 +225,39 @@ def _phase_text(status, phase):
         return label
     if phase == 'analyzing':
         new, cached, errors = (_count(status, k) or 0 for k in ('new', 'cached', 'errors'))
-        return f'{label}: {done:,}/{total:,} · {new:,} new · {cached:,} from cache · {errors:,} errors'
+        return f'{label}: {done:,} of {total:,} photos · {new:,} new · {cached:,} from cache · {errors:,} errors'
     if phase == 'exporting':
-        return f'{label}: {done:,}/{total:,} matches'
-    return f'{label}: {done:,}/{total:,}'
+        return f'{label}: {done:,} of {total:,} matches'
+    return f'{label}: {done:,} of {total:,} photos'
+
+
+def _photos(count):
+    return f'{count:,} photo' + ('' if count == 1 else 's')
+
+
+def start_summary(photos, analyzed, analysis=False):
+    """Return the summary the run tab shows before a search starts: the photos found and to analyze.
+
+    photos: the photos counted in the folders; analyzed: those with a current cache row of
+    the current settings (analyzed_photos). No duration is named: it depends on the photos,
+    the device and what else the PC does; the run shows its progress as "N of M photos".
+    analysis: the summary next to "Analyze photos now", which neither scores nor writes
+    galleries.
+    """
+    run = 'analysis' if analysis else 'search'
+    if photos <= 0:
+        # not "all already analyzed": there is nothing to analyze or rank
+        return f'No supported photos found in these folders: the {run} has nothing to analyze.'
+    analyzed = min(analyzed, photos)
+    todo = photos - analyzed
+    if not todo and analysis:
+        # photos is the count remembered for the browser session: the analysis reads the
+        # folders again, so it stays available for photos added since
+        return (('The photo is analyzed with these settings already.' if photos == 1 else
+                 f'All {photos:,} photos are analyzed with these settings already.')
+                + ' Photos added to the folders since they were counted are counted after "Recount"; the analysis '
+                  'finds them either way.')
+    if not todo:
+        return (f'{_photos(photos)} found, all already analyzed with these settings: the search only ranks them '
+                'and writes the galleries.')
+    return f'{_photos(photos)} found · {analyzed:,} already analyzed with these settings · {todo:,} to analyze.'

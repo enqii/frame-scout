@@ -14,13 +14,13 @@ from framescout_core.app_state import (APP_TABS, PAGE_STYLE, RESULTS_TAB, STATE_
                                        button_blocked_text, results_running_text, start_blocked_text, start_needs,
                                        start_needs_line)
 from framescout_core.cleanup import cleanup_running, count_text
-from framescout_core.estimate import finishing_minutes, gallery_thumbnails, known_throughput, start_summary
 from framescout_core.models import MODELS
 from framescout_core.paths import EXAMPLE_PROFILES_FILE
 from framescout_core.photos import distinct_folders, join_scans, remembered_scans, skipped_lines
 from framescout_core.profiles import create_from_example, read_profiles_versioned
 from framescout_core.quick import QUICK_DIR, QUICK_QUERY_MAX
 from framescout_core.results import RESULTS_FILE
+from framescout_core.run_status import start_summary
 from framescout_core.settings import AI_SETTINGS, engine_command
 from framescout_core.signature import CACHE_FILE
 from framescout_ui.cleanup import cleanup_signature, show_cache_check, show_cleanup
@@ -149,7 +149,7 @@ with state_area:
     show_state_line(active, photo_count)
 
 with settings_tab:
-    info, model_missing = show_ai_settings(settings, seen, shown, active)
+    model_missing = show_ai_settings(settings, seen, shown, active)
     # storage maintenance is rarely used and neither search nor results; disabled during a run
     st.divider()
     st.subheader('Storage')
@@ -242,18 +242,9 @@ with search_tab:
         # partner) never gets a row of its own, however often it is analyzed: done for a search
         # and an analysis, as for the quick search
         analyzed = quick_counts[0] + quick_counts[2]
-        # what the search will do and, if an earlier search with these settings measured its
-        # speed on this device, roughly how long its analysis takes. "auto" picks CUDA
-        # if PyTorch can use it; without the system details any device's record counts
-        chosen_device = st.session_state[setting_key('device')]
-        if chosen_device == 'auto':
-            chosen_device = ('cuda' if info['cuda'] else 'cpu') if info else None
-        # and scoring and the gallery thumbnails at the speeds of earlier searches
-        finishing = finishing_minutes((run_status or {}).get('finishing'), len(photo_scan.paths),
-                                      gallery_thumbnails(len(photo_scan.paths), settings['top'], len(profiles)))
-        per_minute = known_throughput(run_status, cleanup_signature(settings), chosen_device)
-        st.info(start_summary(len(photo_scan.paths), analyzed, per_minute, finishing))
-        analysis_text = start_summary(len(photo_scan.paths), analyzed, per_minute, analysis_only=True)
+        # what the search and the analysis will do
+        st.info(start_summary(len(photo_scan.paths), analyzed))
+        analysis_text = start_summary(len(photo_scan.paths), analyzed, analysis=True)
         space_warning = low_space_warning(len(photo_scan.paths), settings['top'], len(profiles), settings['model'],
                                           settings['person_detection'], analyzed)
         if space_warning:
