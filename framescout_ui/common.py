@@ -10,9 +10,9 @@ from pathlib import Path
 
 import streamlit as st
 
-from framescout_core.cleanup import project_temp_cleanup
 from framescout_core.exporting import EXPORTS_DIR
 from framescout_core.marks import MARKS_FILE
+from framescout_core.migration import migrate_user_files
 from framescout_core.paths import EXAMPLE_PROFILES_FILE
 from framescout_core.photos import available_decoders, supported_extensions
 from framescout_core.quick import QUICK_DIR, QUICK_GALLERY
@@ -48,6 +48,12 @@ EXPORTS = RESULTS / EXPORTS_DIR
 
 # Markdown characters, escaped in file names shown with st.markdown/st.caption
 MARKDOWN_CHARS = re.compile(r'([\\`*_{}\[\]()#+\-.!|<>~$])')
+
+
+@st.cache_resource(show_spinner=False)
+def convert_user_files():
+    """Convert profiles.json and settings.json of an earlier version, once per app process (before they are read)."""
+    migrate_user_files(PROFILES, SETTINGS, lambda message: print(message, flush=True))
 
 
 @st.cache_resource
@@ -239,15 +245,6 @@ def file_key(path):
 def plain(text):
     """Return text with its Markdown characters escaped, e.g. a file name for st.markdown/st.caption."""
     return MARKDOWN_CHARS.sub(r'\\\1', text)
-
-
-@st.cache_resource(show_spinner=False)
-def clean_project_folder():
-    """Once per app start: remove the temporary files a killed app left in the project folder."""
-    try:
-        return project_temp_cleanup(BASE)
-    except OSError:  # e.g. a read-only project folder: never stops the app
-        return None
 
 
 # seconds the free disk space check of the run tab and the downloaded models of the AI settings are

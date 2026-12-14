@@ -2,42 +2,42 @@
   "profiles": [
     {
       "name": "Red car",
-      "franchise": "Vehicles",
+      "context": "Vehicles",
       "features": "red bodywork, four wheels",
       "reference_images": [],
       "prompts": []
     },
     {
       "name": "Golden retriever",
-      "franchise": "Dogs",
+      "context": "Dogs",
       "features": "golden fur, floppy ears",
       "reference_images": [],
       "prompts": []
     },
     {
       "name": "Mountain landscape",
-      "franchise": "Nature",
+      "context": "Nature",
       "features": "mountains, valley, natural scenery",
       "reference_images": [],
       "prompts": []
     },
     {
       "name": "Bicycle",
-      "franchise": "Vehicles",
+      "context": "Vehicles",
       "features": "two wheels, handlebars, frame",
       "reference_images": [],
       "prompts": []
     },
     {
       "name": "Birthday cake",
-      "franchise": "Food",
+      "context": "Food",
       "features": "candles, frosting",
       "reference_images": [],
       "prompts": []
     },
     {
       "name": "Person with umbrella",
-      "franchise": "People",
+      "context": "People",
       "features": "open umbrella, rain",
       "reference_images": [],
       "prompts": []

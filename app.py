@@ -19,14 +19,13 @@ from framescout_core.models import MODELS
 from framescout_core.paths import EXAMPLE_PROFILES_FILE
 from framescout_core.photos import distinct_folders, join_scans, remembered_scans, skipped_lines
 from framescout_core.profiles import create_from_example, read_profiles_versioned
-from framescout_core.quick import QUICK_DIR, QUICK_QUERY_MAX, quick_scope_text
+from framescout_core.quick import QUICK_DIR, QUICK_QUERY_MAX
 from framescout_core.results import RESULTS_FILE
 from framescout_core.settings import AI_SETTINGS, engine_command
 from framescout_core.signature import CACHE_FILE
 from framescout_ui.cleanup import cleanup_signature, show_cache_check, show_cleanup
-from framescout_ui.common import (BASE, EXAMPLE_PROFILES, PROFILES, QUICK_JSON, RESULTS, clean_project_folder,
-                                  decoders, file_key, keep_value, open_results_folder, plain, restore_value,
-                                  supported)
+from framescout_ui.common import (BASE, EXAMPLE_PROFILES, PROFILES, QUICK_JSON, RESULTS, convert_user_files, decoders,
+                                  file_key, keep_value, open_results_folder, plain, restore_value, supported)
 from framescout_ui.profiles import show_profiles
 from framescout_ui.results import load_results, show_results
 from framescout_ui.review import close_review
@@ -56,7 +55,7 @@ st.caption('Local AI search in large photo collections · your images stay on yo
 # instead of leaving it for a later run to start unexpectedly; handled under "Start search"
 find_similar_request = st.session_state.pop('find_similar', None)
 
-clean_project_folder()
+convert_user_files()
 try:
     create_from_example(PROFILES, EXAMPLE_PROFILES)  # first start only; never overwrites
 except OSError as exc:  # e.g. a read-only project folder
@@ -325,7 +324,16 @@ with search_tab:
     if quick_blocked:
         st.caption(plain(quick_blocked))
     if quick_counts is not None:  # also while blocked, e.g. by the search model
-        st.caption(quick_scope_text(len(photo_scan.paths), *quick_counts))
+        # a partner searched through another file of its shot counts as searched
+        quick_searched = quick_counts[0] + quick_counts[2]
+        if not photo_scan.paths:
+            st.caption('No supported photos found in these folders: there is nothing to search.')
+        elif quick_searched:
+            st.caption(f'Searches {quick_searched:,} of {len(photo_scan.paths):,} photos: those analyzed with these '
+                       'AI settings.')
+        else:
+            st.caption('No photo here is analyzed with these AI settings yet, so a quick search finds nothing. '
+                       'Start a search with your profiles first: it analyzes them.')
     if quick_start:
         query = ' '.join(str(st.session_state.get('quick_query') or '').split())
         if query:

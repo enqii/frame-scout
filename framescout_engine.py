@@ -26,24 +26,25 @@ from framescout_core.estimate import AnalysisRate, StepSpeed, gallery_thumbnails
 from framescout_core.evaluation import scores_document, write_scores
 from framescout_core.hub import hub_go_online, import_open_clip, load_with_hub_fallback
 from framescout_core.locks import RunLock
+from framescout_core.migration import migrate_results
 from framescout_core.models import DEFAULT_MODEL, MODELS, MODEL_KEYS, model_problem
 from framescout_core.names import profile_slugs
 from framescout_core.paths import EXAMPLE_PROFILES_FILE
-from framescout_core.photos import (RawFallback, TruncatedImageError, distinct_folders, folder_labels,
-                                    missing_folders_message, output_folder_problem, photo_name, scan_folders,
-                                    skipped_lines, supported_extensions)
+from framescout_core.photos import (RawFallback, distinct_folders, folder_labels, missing_folders_message,
+                                    output_folder_problem, photo_name, scan_folders, skipped_lines,
+                                    supported_extensions)
 from framescout_core.pipeline import Lazy, draft_size, group_batches, prefetch, progress_due, progress_line, store_group
 from framescout_core.priority import lower_priority, torch_threads
 from framescout_core.profiles import load_profiles, query_labels
-from framescout_core.quick import (QUICK_DIR, QUICK_GALLERY, like_crop, like_labels_fit, like_profile, like_scan_path,
-                                   quick_note, quick_photos, quick_profile)
+from framescout_core.quick import (QUICK_DIR, QUICK_GALLERY, like_crop, like_labels_fit, like_profile, quick_note,
+                                   quick_photos, quick_profile)
 from framescout_core.results import (QUERY_NOTE, RESULTS_FILE, closest_query, publish_export, query_caption,
                                      result_card, results_document, search_fingerprint)
 from framescout_core.run_status import (LOADING_DETECTOR, RUN_LOCK, RUN_STATUS, StatusReporter, final_status,
                                         nothing_new_message)
 from framescout_core.settings import DEFAULT_REFERENCE_WEIGHT, DEVICES
 from framescout_core.signature import CACHE_FILE, DEFAULT_YOLO_MODEL, prepare_cache
-from framescout_core.thumbnails import FULL_IMAGE_LABEL, SkippedPhotos, crop_label, gallery_cards
+from framescout_core.thumbnails import FULL_IMAGE_LABEL, SkippedPhotos, gallery_cards
 
 # torch reads the cache variables only when it uses them; huggingface_hub and Ultralytics,
 # which read them on import, are imported in main() after default_cache_env
@@ -148,8 +149,6 @@ def main():
     parser.add_argument('folder', type=Path, nargs='+',
                         help='one or more photo folders (subfolders are searched recursively)')
     parser.add_argument('--profiles', type=Path, help=f'JSON file with search profiles, texts in English (see {EXAMPLE_PROFILES_FILE.as_posix()})')
-    parser.add_argument('--character', action='append', default=[], metavar='NAME|CONTEXT|FEATURES',
-                        help='inline search profile in English, can be repeated; e.g. "Red car|Vehicles|red paint, black roof"')
     parser.add_argument('--output', type=Path, default=Path('results'))
     parser.add_argument('--device', choices=DEVICES, default='auto')  # the app offers the same
     parser.add_argument('--batch-size', type=int, default=8)
@@ -174,7 +173,7 @@ def main():
     parser.add_argument('--scores-file', type=Path, default=None, metavar='JSON',
                         help='also write the raw text and reference similarity of every part of every photo '
                              'to this JSON file (for the evaluation tool framescout_eval.py)')
-    # the app's "Quick search"; instead of --profiles and --character
+    # the app's "Quick search"; instead of --profiles
     parser.add_argument('--quick-query', default=None, metavar='TEXT',
                         help='quick search for this English text without a search profile: only the photos already '
                              'analyzed with these settings are searched (nothing new is analyzed); the gallery and '
@@ -190,7 +189,7 @@ def main():
     parser.add_argument('--like-part', default=None, metavar='PART',
                         help=f'with --like: the part of the photo to compare, as a gallery card names it, e.g. '
                              f'"Person 2" (default: "{FULL_IMAGE_LABEL}")')
-    # the app's "Analyze photos now"; instead of --profiles and --character
+    # the app's "Analyze photos now"; instead of --profiles
     parser.add_argument('--analyze-only', action='store_true',
                         help='only analyze the photos with the search model and person detection settings given, '
                              f'so that a later search with the same settings only ranks them: fills {CACHE_FILE} '
@@ -289,19 +288,20 @@ def search(args, parser, roots, dropped, output, status, warnings):
     if args.like_part is not None and not like:
         parser.error('--like-part needs --like.')
     if analyze_only:
-        if args.profiles or args.character or args.quick_query is not None or like or args.scores_file:
-            parser.error('--analyze-only analyzes the photos without a search: leave out --profiles, --character, '
-                         '--quick-query, --like and --scores-file.')
+        if args.profiles or args.quick_query is not None or like or args.scores_file:
+            parser.error('--analyze-only analyzes the photos without a search: leave out --profiles, --quick-query, '
+                         '--like and --scores-file.')
         profiles = []  # no search text to encode, no reference image to read
     elif quick:
-        if args.profiles or args.character:
-            parser.error('--quick-query and --like search without profiles: leave out --profiles and --character.')
+        if args.profiles:
+            parser.error('--quick-query and --like search without profiles: leave out --profiles.')
         if like and args.quick_query is not None:
             parser.error('--quick-query and --like are two searches: give one of them.')
         if like and args.scores_file:
             # its scores are image similarities, not the text scores the evaluation reads
             parser.error('--scores-file is not available with --like.')
-        like_photo = Path(os.path.abspath(args.like)) if like else None  # mapped to the scan's path below
+        # the cache keys a photo by the path the scan found it at: --like must name it so
+        like_photo = Path(os.path.abspath(args.like)) if like else None
         like_part = FULL_IMAGE_LABEL if args.like_part is None else args.like_part
         if like and not like_photo.is_file():
             parser.error(f'Photo not found: {like_photo}')
@@ -310,8 +310,10 @@ def search(args, parser, roots, dropped, output, status, warnings):
         except ValueError as exc:
             parser.error(str(exc))
     else:
+        if not args.profiles:
+            parser.error('Please specify --profiles (or --quick-query, --like or --analyze-only).')
         try:
-            profiles = load_profiles(args.profiles.resolve() if args.profiles else None, args.character)
+            profiles = load_profiles(args.profiles.resolve())
         except (OSError, ValueError, json.JSONDecodeError) as exc:
             parser.error(str(exc))
     for p in profiles:
@@ -328,11 +330,6 @@ def search(args, parser, roots, dropped, output, status, warnings):
     paths = scan.paths
     # the RAW file of a JPEG/HEIC partner that cannot be decoded is analyzed instead
     raw_fallback = RawFallback(scan)
-    if like:
-        # the cache row and the shot of "Find similar"'s photo are found by the path the scan
-        # names it by, also if it was given by another one to the same file
-        like_photo = like_scan_path(like_photo, [*paths, *scan.raw_pairs])
-        profiles = [like_profile(like_photo, like_part)]
     # files that are not analyzed are named, not skipped without a note; a missing decoder
     # is named only if the folder has files of it
     for line in skipped_lines(scan, DECODERS):
@@ -389,6 +386,8 @@ def search(args, parser, roots, dropped, output, status, warnings):
         # also records which engine version and settings the signature stands for
         signature = prepare_cache(con, person_detection, args.max_persons, args.person_confidence,
                                   args.yolo_model, model=args.model)
+        # the cache and the output folder of an earlier version get the current names
+        migrate_results(con, output, lambda message: print(message, flush=True))
         if quick:
             # nothing is analyzed: only the photos with a current cache row are scored, a
             # partner without one through the RAW file a full search analyzed in its place;
@@ -510,10 +509,8 @@ def search(args, parser, roots, dropped, output, status, warnings):
         long before), so the stored modification time and size belong to the analyzed content.
         """
         stat = path.stat()
-        # a JPEG next to a RAW file of its shot that is merely truncated fails, so that the
-        # RAW file is analyzed instead
-        crops = crops_for(open_image(path, min_size, complete=raw_fallback.strict(path)), detector, detect_options,
-                          detect_lock, cpu_threads if args.low_priority else None)
+        crops = crops_for(open_image(path, min_size), detector, detect_options, detect_lock,
+                          cpu_threads if args.low_priority else None)
         return stat, [label for label, _ in crops], torch.stack([preprocess(im) for _, im in crops])
 
     fresh = reused = errors = done = 0
@@ -573,7 +570,7 @@ def search(args, parser, roots, dropped, output, status, warnings):
         analyzed.
         """
         print(f'ERROR {path}: {exc}', flush=True)
-        if not raw_fallback.defer(path, truncated=isinstance(exc, TruncatedImageError)):
+        if not raw_fallback.defer(path):
             finished(failed=1)
 
     def to_analyze(candidates):
@@ -659,16 +656,6 @@ def search(args, parser, roots, dropped, output, status, warnings):
                 for partner, raw in chosen.items():
                     if analyzed(raw):
                         raw_fallback.use(partner, raw)
-                # a truncated JPEG whose RAW file failed too is analyzed as far as its data goes,
-                # as any truncated photo is; it counts for the shot. One that waited for the RAW
-                # file another partner of its shot got stays a failure if that was analyzed
-                retry, lost = raw_fallback.retry()
-                for _ in lost:
-                    finished(failed=1)
-                for partner in retry:
-                    print(f'The RAW file of {partner} could not be analyzed either; analyzing the readable part of the '
-                          'photo instead.', flush=True)
-                analyze(to_analyze(retry))
                 if not detector.created:
                     # no photo needed an analysis, e.g. all came from the cache; an analysis
                     # without a search ranks nothing either, and says "all analyzed" only if no
@@ -778,11 +765,8 @@ def search(args, parser, roots, dropped, output, status, warnings):
     # results.json and marks of the profiles stay as they are
     target = output / QUICK_DIR if quick else output
     thumbs = target / 'thumbnails'; thumbs.mkdir(parents=True, exist_ok=True)
-    # thumbnail folder of older versions: thumbnails are copied from it instead of being
-    # rendered again; it is never written (old galleries link it), and the cleanup removes
-    # its files once no gallery links them. A quick search copies those of the profile
-    # galleries
-    legacy_thumbs = output / ('thumbnails' if quick else 'vorschaubilder')
+    # a quick search copies the thumbnails of the profile galleries instead of rendering them again
+    copy_from = output / 'thumbnails' if quick else None
 
     def log(message):
         print(message, flush=True)
@@ -826,7 +810,7 @@ def search(args, parser, roots, dropped, output, status, warnings):
             if progress < planned:
                 progress += 1
                 status.update(done=progress, force=progress == total_cards)
-            return skipped.thumbnail(found[1], thumbs, legacy_thumbs, render)
+            return skipped.thumbnail(found[1], thumbs, copy_from, render)
 
         # ranks count only the cards shown, lower-ranked photos fill up to --top
         for rank, (match, path, label), thumb_name in gallery_cards(ranked, args.top, thumbnail):
@@ -834,7 +818,6 @@ def search(args, parser, roots, dropped, output, status, warnings):
             relative = photo_name(path, roots, labels)  # once, for the HTML card and results.json
             rel = html.escape(relative)
             score, detail = score_caption(match, normalized[name])
-            label = crop_label(label)
             best_query = closest_query(match.query, query_names[name])
             entries.append(result_card(rank, path, relative, label, match.score, match.text, match.visual, score, detail,
                                        thumb_name, best_query=best_query))

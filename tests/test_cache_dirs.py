@@ -109,7 +109,7 @@ def test_yolo_weights_uses_the_cached_file(tmp_path):
     cached.write_bytes(b'w')
     (tmp_path / DEFAULT_YOLO_MODEL).write_bytes(b'old')  # e.g. left by an older version
     assert yolo_weights(DEFAULT_YOLO_MODEL, tmp_path, tmp_path, {}) == str(cached)
-    # a second copy is not deleted (it may not be ours to delete); the uninstall removes it
+    # a second copy is not deleted (it may not be ours to delete)
     assert (tmp_path / DEFAULT_YOLO_MODEL).read_bytes() == b'old'
 
 

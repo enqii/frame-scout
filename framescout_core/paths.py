@@ -21,7 +21,7 @@ EVAL_PAGE_FILE = ASSETS_DIR / 'framescout_eval_page.html'
 
 # Windows (the .bat files, the environment's Scripts folder) or else Linux
 WINDOWS = os.name == 'nt'
-# the scripts the user runs (Install-, Start-, Check-, Uninstall-FrameScout): .bat files on
+# the scripts the user runs (Install-, Start-, Check-FrameScout): .bat files on
 # Windows, .sh scripts of the same names on Linux
 SCRIPT_SUFFIX = '.bat' if WINDOWS else '.sh'
 

@@ -311,7 +311,7 @@ def test_old_names_kept_after_a_failed_backup_rewrite_are_offered_by_the_cleanup
     shown = scan()
     assert shown['references']['items'] == sorted(refs / 'red-car' / name
                                                   for name in ('reference-1.jpg', 'reference-2.png'))
-    summary = clean_up(results, shown, {'references'}, False, lambda pid, status: False, path, refs, 'x' * 64,
+    summary = clean_up(results, shown, {'references'}, False, lambda pid: False, path, refs, 'x' * 64,
                        current_model=DEFAULT_MODEL)
     assert summary['files'] == 2 and not (refs / 'red-car').exists()
     assert all((project / ref).is_file() for ref in read_profiles(path)[0]['reference_images'])

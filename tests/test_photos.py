@@ -3,7 +3,6 @@ import collections
 import copy
 import os
 import pickle
-import types
 from pathlib import Path
 
 import pytest
@@ -12,7 +11,7 @@ from framescout_core.names import AVIF_EXT, EXT, HEIF_EXT, RAW_EXT
 from framescout_core.paths import script
 from framescout_core.photos import (ALL_DECODERS, Decoders, PhotoScan, RAW_FLIP_TRANSPOSE, RAW_PREVIEW_MIN_EDGE,
                                     RawFallback, available_decoders, distinct_folders, folder_labels, join_scans,
-                                    jpeg_scans_missing, missing_decoder, missing_folders_message, output_folder_problem,
+                                    missing_decoder, missing_folders_message, output_folder_problem,
                                     photo_name, raw_fallbacks, raw_preview_transpose, raw_preview_usable,
                                     remembered_scans, scan_each_folder, scan_folders, scan_photos, skipped_lines,
                                     supported_extensions)
@@ -286,53 +285,6 @@ def test_raw_fallback_photos_name_the_raw_file_in_place_of_its_partner(tmp_path)
     assert fallback.used == {b: raw}
 
 
-def test_partners_with_a_raw_file_must_decode_completely(tmp_path):
-    # a merely truncated JPEG decodes (the missing part gray); next to a RAW file it
-    # fails instead, so the RAW file is analyzed
-    touch(tmp_path / 'IMG_0001.dng')
-    jpeg = touch(tmp_path / 'IMG_0001.jpg')
-    other = touch(tmp_path / 'IMG_0002.jpg')
-    fallback = RawFallback(scan_photos(tmp_path))
-    assert fallback.strict(jpeg) is True and fallback.strict(other) is False
-
-
-def test_a_truncated_partner_is_analyzed_as_far_as_it_goes_if_its_raw_file_fails(tmp_path):
-    # a RAW file LibRaw cannot read (e.g. a camera it does not know) must not cost the
-    # shot whose truncated JPEG was readable in part
-    raw = touch(tmp_path / 'IMG_0001.dng')
-    jpeg = touch(tmp_path / 'IMG_0001.jpg')
-    fallback = RawFallback(scan_photos(tmp_path))
-    assert fallback.defer(jpeg, truncated=True)
-    assert fallback.choose(lambda path: False) == ({jpeg: raw}, [])
-    assert fallback.defer(raw) is True  # not counted: the shot is decided by the retry
-    assert fallback.retry() == ([jpeg], [])
-    assert fallback.strict(jpeg) is False  # decoded as far as its data goes now
-    assert fallback.defer(jpeg) is False  # if that fails too, it counts as a failure
-    assert fallback.retry() == ([], []) and fallback.photos([jpeg]) == [jpeg]
-
-
-def test_a_truncated_partner_is_not_retried_once_its_raw_file_was_analyzed(tmp_path):
-    raw = touch(tmp_path / 'IMG_0001.dng')
-    jpeg = touch(tmp_path / 'IMG_0001.jpg')
-    fallback = RawFallback(scan_photos(tmp_path))
-    fallback.defer(jpeg, truncated=True)
-    fallback.choose(lambda path: False)
-    fallback.use(jpeg, raw)
-    assert fallback.retry() == ([], []) and fallback.strict(jpeg) is True
-    assert fallback.photos([jpeg]) == [raw]
-    assert fallback.defer(raw) is False  # decided: a later failure of it counts as before
-
-
-def test_a_partner_that_fails_otherwise_is_not_retried_after_its_raw_file(tmp_path):
-    # a corrupt header cannot be read in part: its RAW file failing ends the shot
-    raw = touch(tmp_path / 'IMG_0001.dng')
-    heic = touch(tmp_path / 'IMG_0001.heic')
-    fallback = RawFallback(scan_photos(tmp_path))
-    fallback.defer(heic)
-    assert fallback.choose(lambda path: False) == ({heic: raw}, [])
-    assert fallback.defer(raw) is False and fallback.retry() == ([], [])
-
-
 # --- several photo folders ---
 
 def test_distinct_folders_keep_the_order_of_the_list(tmp_path):
@@ -504,7 +456,7 @@ def test_scan_keeps_the_times_of_each_folder_apart(tmp_path):
     assert set(one.stats) == {a} and set(two.stats) == {b}
 
 
-# --- the same folder or photo by another path and links inside a folder ---
+# --- links inside a folder ---
 
 def link_folder(link, target):
     """Make link a folder link to target: a junction on Windows (no privileges needed), a symlink elsewhere."""
@@ -522,52 +474,6 @@ def symlink_folder(link, target):
     except (OSError, NotImplementedError) as exc:  # Windows without the privilege or developer mode
         pytest.skip(f'cannot create a symbolic link here: {exc}')
     return link
-
-
-def fake_identity(same):
-    """An identity function for distinct_folders: the paths in each group of same are one folder."""
-    def identity(path):
-        for number, group in enumerate(same):
-            if path in group:
-                return ('group', number)
-        return ('path', os.path.normcase(str(path)))
-    return identity
-
-
-def test_distinct_folders_drop_the_same_folder_by_another_path(tmp_path):
-    # e.g. a mapped drive letter and the UNC path of the same share
-    drive, unc, other = Path('Z:/photos'), Path('//server/share/photos'), tmp_path / 'other'
-    kept, dropped = distinct_folders([drive, other, unc], identity=fake_identity([{drive, unc}]))
-    assert kept == [drive, other]
-    assert len(dropped) == 1 and dropped[0][0] == unc
-    assert 'same folder' in dropped[0][1] and str(drive) in dropped[0][1]
-
-
-def test_distinct_folders_drop_a_folder_inside_another_listed_folder_by_another_path(tmp_path):
-    # Z:/photos/event is inside //server/share/photos, which is Z:/photos
-    drive, unc = Path('Z:/photos'), Path('//server/share/photos')
-    child = drive / 'event'
-    for listed in ([unc, child], [child, unc]):
-        kept, dropped = distinct_folders(listed, identity=fake_identity([{drive, unc}]))
-        assert kept == [unc]
-        assert len(dropped) == 1 and dropped[0][0] == child
-        assert 'inside' in dropped[0][1] and str(unc) in dropped[0][1]
-
-
-def test_distinct_folders_compare_paths_where_a_folder_has_no_identity(tmp_path):
-    # a missing folder (or one whose identity cannot be read) is compared by its path, as before
-    a, b = tmp_path / 'gone', tmp_path / 'gone-too'
-    kept, dropped = distinct_folders([a, b, a], identity=lambda path: None)
-    assert kept == [a, b] and [d[0] for d in dropped] == [a]
-
-
-def test_distinct_folders_recognize_a_junction_to_a_listed_folder(tmp_path):
-    real = tmp_path / 'real'
-    (real / 'event').mkdir(parents=True)
-    link = link_folder(tmp_path / 'link', real)
-    kept, dropped = distinct_folders([real, link, link / 'event'])
-    assert kept == [real]
-    assert [d[0] for d in dropped] == [link, link / 'event']
 
 
 def test_scan_follows_a_folder_link_to_photos_outside_the_folder(tmp_path):
@@ -617,49 +523,6 @@ def test_scan_folders_find_a_photo_once_through_a_link_into_another_listed_folde
     assert join_scans(scans) == scan
 
 
-def test_scan_finds_a_hard_linked_photo_once(tmp_path):
-    a = touch(tmp_path / 'one' / 'a.jpg')
-    (tmp_path / 'two').mkdir()
-    try:
-        os.link(a, tmp_path / 'two' / 'copy.jpg')
-    except OSError as exc:
-        pytest.skip(f'no hard links here: {exc}')
-    assert scan_folders([tmp_path / 'one', tmp_path / 'two']).paths == [a]
-    assert scan_photos(tmp_path).paths == [a]
-    # the photo found again is counted, for the folder it was found again in
-    assert [s.found_again for s in scan_each_folder([tmp_path / 'one', tmp_path / 'two'])] == [0, 1]
-    assert scan_photos(tmp_path).found_again == 1
-
-
-def test_scan_counts_the_folders_reached_again_through_a_link(tmp_path):
-    # a link into a folder already searched adds nothing; the scan says how many there were
-    root = tmp_path / 'photos'
-    touch(root / 'zz-event' / 'a.jpg'); touch(root / 'zz-event' / 'b.jpg')
-    link_folder(root / 'aa-link', root / 'zz-event')
-    link_folder(root / 'zz-event' / 'loop', root)
-    scan = scan_photos(root)
-    assert len(scan.paths) == 2
-    assert scan.folders_again == 2 and scan.found_again == 0
-    assert scan_photos(tmp_path / 'other').folders_again == 0
-
-
-def test_scan_counts_no_folder_again_for_listed_folders_given_twice_or_nested(tmp_path):
-    # only a link is named "reached again through a link"; a folder listed
-    # twice or inside another listed one is distinct_folders' case, not this count's
-    (tmp_path / 'event' / 'day-1').mkdir(parents=True)
-    (tmp_path / 'event' / 'day-1' / 'a.jpg').write_bytes(b'x')
-    scans = scan_each_folder([tmp_path / 'event', tmp_path / 'event', tmp_path / 'event' / 'day-1'])
-    assert sum(len(s.paths) for s in scans) == 1
-    assert [s.folders_again for s in scans] == [0, 0, 0]
-
-
-def test_join_scans_adds_up_what_was_found_again():
-    a = PhotoScan([], [], collections.Counter(), found_again=2, folders_again=1)
-    b = PhotoScan([], [], collections.Counter(), found_again=3)
-    joined = join_scans([a, b])
-    assert (joined.found_again, joined.folders_again) == (5, 1)
-
-
 def test_scan_leaves_out_the_excluded_folder_through_a_link(tmp_path):
     root = tmp_path / 'photos'
     photo = touch(root / 'a.jpg')
@@ -678,36 +541,6 @@ def test_scan_leaves_out_a_listed_folder_that_is_or_is_inside_the_excluded_folde
         assert scan_photos(root, exclude=results) == empty
 
 
-def test_scan_keeps_different_photos_apart_on_a_file_system_with_repeated_file_ids(tmp_path, monkeypatch):
-    # some file systems give different files the same non-zero file id
-    import framescout_core.photos as photos
-    a = touch(tmp_path / 'a.jpg')
-    b = tmp_path / 'b.jpg'
-    b.write_bytes(b'xy')
-    c = touch(tmp_path / 'c.jpg')
-    os.utime(c, ns=(1_000_000_000, 1_000_000_000))
-    real_stat = os.stat
-
-    def stat(path, *args, **kwargs):
-        result = real_stat(path, *args, **kwargs)
-        return types.SimpleNamespace(st_dev=result.st_dev, st_ino=7, st_size=result.st_size,
-                                     st_mtime_ns=result.st_mtime_ns)
-    monkeypatch.setattr(photos.os, 'stat', stat)
-    assert scan_photos(tmp_path).paths == [a, b, c]
-
-
-def test_scan_ends_a_link_loop_on_a_file_system_without_file_ids(tmp_path, monkeypatch):
-    # without identities the folders are compared by their real paths, so a loop still ends
-    import framescout_core.photos as photos
-    monkeypatch.setattr(photos, '_identity', lambda path: None)
-    monkeypatch.setattr(photos, '_file_identity', lambda path: None)
-    root = tmp_path / 'photos'
-    photo = touch(root / 'sub' / 'a.jpg')
-    link_folder(root / 'sub' / 'loop', root)
-    link_folder(root / 'aa-link', root / 'sub')
-    assert scan_photos(root).paths == [photo]
-
-
 def test_scan_tries_a_folder_again_through_another_path(tmp_path, monkeypatch):
     # a folder that cannot be read once is not marked as walked
     import framescout_core.photos as photos
@@ -724,18 +557,6 @@ def test_scan_tries_a_folder_again_through_another_path(tmp_path, monkeypatch):
     monkeypatch.setattr(photos.os, 'scandir', scandir)
     assert scan_photos(root).paths == [root / 'aa-link' / 'a.jpg']
     assert failed
-
-
-def test_distinct_folders_do_not_ask_the_parents_of_a_folder_without_identity(tmp_path):
-    # e.g. an unreachable network folder: each parent could block for a timeout
-    gone, here = Path('//server/share/event'), tmp_path / 'here'
-    calls = []
-
-    def identity(path):
-        calls.append(path)
-        return None if path == gone else ('id', os.path.normcase(str(path)))
-    assert distinct_folders([gone, here], identity=identity) == ([gone, here], [])
-    assert calls == [gone, here]
 
 
 def test_scan_of_a_missing_folder_is_empty(tmp_path):
@@ -780,16 +601,6 @@ def test_skipped_lines_shorten_a_long_extension_list():
 def test_skipped_lines_both_kinds():
     lines = skipped_lines(scan_of(['a.dng', 'b.dng'], mov=1))
     assert len(lines) == 2
-
-
-def test_skipped_lines_name_photos_and_folders_found_again():
-    # photos and folders reached through a second path are searched once; the log says so
-    lines = skipped_lines(PhotoScan([], [], collections.Counter(), found_again=12, folders_again=2))
-    assert lines == ['12 photos found again through another path (a link or hard link), analyzed once.',
-                     '2 folders reached again through a link, searched once.']
-    lines = skipped_lines(PhotoScan([], [], collections.Counter(), found_again=1, folders_again=1))
-    assert lines == ['1 photo found again through another path (a link or hard link), analyzed once.',
-                     '1 folder reached again through a link, searched once.']
 
 
 def test_skipped_lines_explain_files_of_a_missing_decoder_once():
@@ -922,132 +733,3 @@ def test_remembered_scans_counts_again_after_a_folder_was_gone(tmp_path):
     _, counted_at = remembered_scans(memory, [tmp_path], EXT, None, scan=scan, clock=lambda: 2.0)
     assert len(scan.calls) == 2
     assert counted_at == 2.0
-
-
-def test_a_truncated_partner_that_did_not_get_the_raw_file_is_retried_if_it_fails(tmp_path):
-    # a broken HEIC failed first and got the RAW file; the truncated JPEG of the shot
-    # waits instead of being lost, and is analyzed as far as its data goes if the RAW file
-    # fails too
-    raw = touch(tmp_path / 'IMG_0001.dng')
-    heic = touch(tmp_path / 'IMG_0001.heic')
-    jpeg = touch(tmp_path / 'IMG_0001.jpg')
-    fallback = RawFallback(scan_photos(tmp_path))
-    assert fallback.defer(heic) and fallback.defer(jpeg, truncated=True)
-    assert fallback.choose(lambda path: False) == ({heic: raw}, [])
-    # the RAW file counts for the HEIC it was analyzed for: its failure is the HEIC's
-    assert fallback.defer(raw) is False
-    assert fallback.retry() == ([jpeg], [])
-    assert fallback.strict(jpeg) is False and fallback.defer(jpeg) is False
-
-
-def test_a_waiting_truncated_partner_stays_a_failure_once_the_raw_file_was_analyzed(tmp_path):
-    # the shot is analyzed as its RAW file; the truncated JPEG that waited is counted
-    # as a failure now, as it was before
-    raw = touch(tmp_path / 'IMG_0001.dng')
-    heic = touch(tmp_path / 'IMG_0001.heic')
-    jpeg = touch(tmp_path / 'IMG_0001.jpg')
-    fallback = RawFallback(scan_photos(tmp_path))
-    fallback.defer(heic)
-    fallback.defer(jpeg, truncated=True)
-    fallback.choose(lambda path: False)
-    fallback.use(heic, raw)
-    assert fallback.retry() == ([], [jpeg])
-    assert fallback.retry() == ([], [])
-    assert fallback.photos([heic, jpeg]) == [raw, jpeg]
-
-
-@pytest.mark.parametrize('first', ['heic', 'jpg'])
-def test_every_truncated_partner_of_the_shot_waits_for_the_raw_file(tmp_path, first):
-    # a second truncated partner is not lost either, whether the partner that got
-    # the RAW file failed otherwise (heic) or is truncated itself (jpg)
-    raw = touch(tmp_path / 'IMG_0001.dng')
-    photos = {ext: touch(tmp_path / f'IMG_0001.{ext}') for ext in ('heic', 'jpg', 'jpeg')}
-    assert set(raw_fallbacks(scan_photos(tmp_path))) == set(photos.values())
-    fallback = RawFallback(scan_photos(tmp_path))
-    order = [first] + [ext for ext in photos if ext != first]
-    for ext in order:
-        assert fallback.defer(photos[ext], truncated=ext != 'heic')
-    # a HEIC that failed otherwise and did not get the RAW file stays a failure
-    lost = [photos['heic']] if first != 'heic' else []
-    assert fallback.choose(lambda path: False) == ({photos[first]: raw}, lost)
-    # the RAW file fails: every truncated partner is analyzed as far as its data goes, and
-    # the RAW failure counts only for a picked partner that failed otherwise
-    assert fallback.defer(raw) is (first != 'heic')
-    retry, lost = fallback.retry()
-    assert sorted(retry) == sorted([photos['jpg'], photos['jpeg']]) and lost == []
-
-
-def test_every_waiting_truncated_partner_stays_a_failure_once_the_raw_file_was_analyzed(tmp_path):
-    raw = touch(tmp_path / 'IMG_0001.dng')
-    heic = touch(tmp_path / 'IMG_0001.heic')
-    jpg = touch(tmp_path / 'IMG_0001.jpg')
-    jpeg = touch(tmp_path / 'IMG_0001.jpeg')
-    fallback = RawFallback(scan_photos(tmp_path))
-    fallback.defer(jpg, truncated=True)
-    fallback.defer(heic)
-    fallback.defer(jpeg, truncated=True)
-    # the picked truncated partner stands for the shot; the others wait for its RAW file
-    assert fallback.choose(lambda path: False) == ({jpg: raw}, [heic])
-    fallback.use(jpg, raw)
-    assert fallback.retry() == ([], [jpeg])
-
-
-# the marker segments of a JPEG that ends before its end marker; built by hand, so
-# that the tests need no Pillow
-def segment(marker, payload=b''):
-    return bytes((0xFF, marker)) + (len(payload) + 2).to_bytes(2, 'big') + payload
-
-
-def frame(marker, components):
-    """A start of frame segment (SOF0 baseline, SOF2 progressive) of 8x8 pixels."""
-    return segment(marker, bytes((8, 0, 8, 0, 8, len(components)))
-                   + b''.join(bytes((c, 0x11, 0)) for c in components))
-
-
-def scan(components, start=0, end=63, low=0, data=b'\x12\x34\xff\x00\x56'):
-    """A start of scan segment and its image data (with a stuffed 0xFF byte and a restart marker)."""
-    header = bytes((len(components),)) + b''.join(bytes((c, 0)) for c in components) + bytes((start, end, low))
-    return segment(0xDA, header) + data + b'\xff\xd0' + data
-
-
-SOI = b'\xff\xd8'
-TABLE = segment(0xC4, b'\x00' * 17)
-
-
-def test_a_baseline_jpeg_that_ends_in_its_scan_lacks_no_scan():
-    data = SOI + segment(0xE1, b'Exif\x00\x00\xff\xd8\xff\xd9') + frame(0xC0, [1, 2, 3]) + TABLE + scan([1, 2, 3])
-    assert jpeg_scans_missing(data) is False
-    # the decoder tells whether the image data of that scan is complete
-    assert jpeg_scans_missing(data[:-3]) is False
-
-
-def test_a_jpeg_that_ends_outside_the_image_data_of_a_scan_lacks_scans():
-    data = SOI + frame(0xC0, [1, 2, 3]) + TABLE
-    assert jpeg_scans_missing(data) is True  # right after a marker segment
-    assert jpeg_scans_missing(data[:-5]) is True  # inside one
-    assert jpeg_scans_missing(data + b'\xff') is True  # inside a marker
-
-
-def test_a_baseline_jpeg_whose_scans_do_not_cover_every_component_lacks_scans():
-    # non-interleaved: one scan per component
-    data = SOI + frame(0xC0, [1, 2, 3]) + TABLE + scan([1]) + scan([2])
-    assert jpeg_scans_missing(data) is True
-    assert jpeg_scans_missing(data + scan([3])) is False
-
-
-def test_a_progressive_jpeg_lacks_scans_until_every_coefficient_is_at_full_precision():
-    data = SOI + frame(0xC2, [1, 2]) + TABLE + scan([1, 2], 0, 0, low=1)
-    for part in (scan([1], 1, 63), scan([2], 1, 5), scan([2], 6, 63, low=1)):
-        data += part
-        assert jpeg_scans_missing(data) is True
-    data += scan([2], 6, 63) + TABLE
-    assert jpeg_scans_missing(data) is True  # the DC refinement is still missing
-    data += scan([1, 2], 0, 0)
-    assert jpeg_scans_missing(data) is False
-
-
-def test_data_that_cannot_be_followed_does_not_count_as_lacking_scans():
-    assert jpeg_scans_missing(b'not a jpeg') is False
-    assert jpeg_scans_missing(SOI + b'\x00\x01' + frame(0xC0, [1])) is False
-    # no frame header before the scan: nothing to compare its scans with
-    assert jpeg_scans_missing(SOI + TABLE + scan([1])) is False

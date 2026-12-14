@@ -29,6 +29,13 @@ another version's folder), `Install-FrameScout.bat` and `Start-FrameScout.bat` s
 you to do just that. The file name changes once per release, so the check does not tell a
 release and the downloads of the main branch until the next release apart.
 
+Files of version 1.7 or earlier are converted once to the current names: the app converts
+`profiles.json` and `settings.json` at its first start and keeps the previous files as
+`profiles.json.bak` and `settings.json.bak`; the first search converts `results` (the
+analysis cache and the old thumbnail folder `vorschaubilder`, whose galleries lose their
+pictures until their next search). A profiles file you pass to the engine yourself
+(`--profiles`) is not converted: rename `"franchise"` to `"context"` in it.
+
 ### Checking the installation
 
 If the app does not start or a search fails after a Windows update, a moved or copied
@@ -102,7 +109,7 @@ GPU and offers "cuda" only then.
 
 ### Linux and WSL
 
-On Linux, including Ubuntu in WSL2 on Windows, the four `.sh` scripts replace the `.bat`
+On Linux, including Ubuntu in WSL2 on Windows, the three `.sh` scripts replace the `.bat`
 files of the same names and work the same way. Linux support is new: the scripts are tested
 in WSL2 up to the PyTorch step, but **no full search has run on Linux yet**. They need a 64-bit
 x86 computer with a common distribution (glibc, e.g. Ubuntu, Debian or Fedora), `bash`, `curl`
@@ -114,7 +121,6 @@ cd ~/FrameScout
 ./Install-FrameScout.sh          # or: bash Install-FrameScout.sh [cpu|cuda]
 ./Start-FrameScout.sh            # Ctrl+C stops the app
 ./Check-FrameScout.sh
-./Uninstall-FrameScout.sh        # [--dry-run]
 ```
 
 - The installer downloads the same Python 3.14.9 as on Windows, built by the
@@ -127,8 +133,8 @@ cd ~/FrameScout
   cannot be used from WSL, nor the other way round; install into a folder of its own. The
   installer of one system replaces the `.python` and `.venv` of the other in the same folder.
 - The app's temporary files and caches go to `.tmp` and `.cache`; a browser that the start
-  script opens (when none runs yet) may put its own there too. Close it before you run the
-  uninstaller.
+  script opens (when none runs yet) may put its own there too. Close it before you delete the
+  folder.
 - GPU support in WSL2 needs the NVIDIA driver on Windows and is not tested; the installer
   checks that Windows driver against the Windows minimums above (on other Linux systems,
   against those of NVIDIA's Linux drivers).
@@ -173,10 +179,10 @@ few example profiles that you can edit or delete.
 Enter one or more local image folders, one per line (default: `photos` in the project
 folder). Subfolders are searched too, and one search covers all listed folders. A folder
 listed twice or inside another listed folder is searched once; a missing folder (e.g. a
-disconnected drive) is left out with a note. The same folder reached by another path (another drive
-letter, a UNC path, a junction) is recognized and searched once. Links to folders inside a
-photo folder are followed, but each folder and each photo is searched once, even if it is
-reachable through several links or by a hard link. The log and the "Photo source" tab say how many photos and folders were found again that way and searched once.
+disconnected drive) is left out with a note. Links to folders inside a photo folder are
+followed, but each folder is searched once, even if it is reachable through several links.
+A photo with several hard links or file links, or one share listed by its drive letter and
+by its UNC path, may be searched (and shown) once per path.
 
 The tab shows how many photos each folder holds. To keep the app fast on large or network
 folders, the count is made once per browser session and again only when you change the
@@ -196,8 +202,8 @@ Model downloads go to `.cache` unless you have set `TORCH_HOME`, `HF_HOME`,
 run then use your folder instead (with only `XDG_CACHE_HOME` set, the model weights go to
 its `torch` and `huggingface` folders, as PyTorch and Hugging Face use it themselves; the
 person detection model still goes to `.cache`). If you set one after models were downloaded, the first
-search downloads them again there (about 600 MB for the default model). The uninstall
-script does not delete such folders outside the project. A `yolo11n.pt` in
+search downloads them again there (about 600 MB for the default model). Deleting the
+FrameScout folder does not remove such folders outside it. A `yolo11n.pt` in
 the folder of a manual run is used instead of the cached copy.
 
 **Analyze ahead** (in the "Search" tab, below Start) analyzes the photos without a search, for example overnight, so
@@ -320,7 +326,7 @@ thumbnails.
 **Quick search** (between the search status and **Results**) tries a motif without creating a
 profile: type a search text in English (up to 300 characters) and press "Quick search". It
 searches only the photos already analyzed with the current AI settings (the caption says
-"N of M photos analyzed and searched"; a photo whose same picture in another format, such as the RAW file, is searched is not counted as missing), so it is fast and loads no person detector or analysis;
+"Searches N of M photos"; a photo whose same picture in another format, such as the RAW file, is searched counts as searched), so it is fast and loads no person detector or analysis;
 it is not available while no photo is analyzed, while a search runs, without an existing photo
 folder or when the search model cannot be used; a line below the field says which (and in which tab
 to fix it).
@@ -478,7 +484,7 @@ ARW, ORF, RW2, RAF, PEF, SRW).
   1024 pixels long, otherwise it decodes the RAW data at half size. Colors are the
   camera's, not your own RAW development.
 - If a JPEG or HEIC of the same name is next to a RAW file ("RAW+JPEG" mode), only the
-  JPEG/HEIC is searched. If that JPEG cannot be read, or is cut off or damaged in the middle, the RAW file is analyzed instead. A JPEG that lacks only its end marker is searched itself. A HEIC that is cut off fails (it is counted as a failed photo) instead of being searched as a black image.
+  JPEG/HEIC is searched. If that JPEG or HEIC cannot be read at all, the RAW file is analyzed instead. A JPEG that is cut off or damaged in the middle is searched itself, with its missing part gray. A HEIC that is cut off fails (it then falls back to its RAW file, or counts as a failed photo) instead of being searched as a black image.
 - The search log and the "Photo source" tab name skipped files and why.
 - Browsers cannot show HEIC or RAW files: in the HTML gallery the thumbnail works, but a
   click downloads the file. "Open photo" in the app uses the program Windows has for it.
@@ -542,7 +548,6 @@ deleted folder, or of a folder whose photos were all moved or deleted (see the t
 | Cache entries of older versions or unknown settings | yes | Analyses of an earlier FrameScout version or of command-line-only settings |
 | Cache entries of other AI settings | no | Analyses with other person detection settings; used again if you switch back |
 | Cache entries of other search models | no | Analyses of another search model; used again if you switch back |
-| Marks of deleted profiles | no | Your marks saved under a profile name that no profile in `profiles.json` has now, listed as "<profile>: N marks" (only these marks, never `marks.json` itself; not offered if `profiles.json` or `marks.json` cannot be read). If you create a profile of that name before deleting, its marks are kept |
 | Reference images no profile uses | no | Images in `references/` that neither `profiles.json` nor its backup names. After a rename whose backup rewrite failed, the old names are offered after the next save of the profiles |
 | Damaged files set aside | no | `marks.json.broken-<date>` and `cache.sqlite3.broken-<date>` (with their `-journal`/`-wal`/`-shm` files) in `results` |
 
@@ -592,29 +597,28 @@ Person detection helps with people in group photos; turn it off for other motifs
 
 ## Uninstalling details
 
-`Uninstall-FrameScout.bat` (on Linux `Uninstall-FrameScout.sh`; `--dry-run` only shows the
-lists) lists what it deletes and keeps, and deletes only after you type `yes`. Close
-FrameScout first; the script refuses while a search or the app runs, or when `settings.json`
-cannot be read (if no FrameScout window is open but it still says the app runs, delete
-`.tmp/app-instance.lock`). It runs with the private Python in `.python`; without it, it names
-the folders to delete by hand.
+FrameScout has no uninstaller: what the installer and the app create lies in the
+FrameScout folder (apart from the few files listed below), so deleting that folder removes
+FrameScout. Close FrameScout first (the window of `Start-FrameScout.bat`, or Ctrl+C for
+`Start-FrameScout.sh`; wait for a running search to end or stop it), a browser that the start
+script opened (it may keep its temporary files in `.tmp`), and any program started from
+`.venv`, because Windows does not delete files that a program holds open.
 
-- **Deleted:** `.venv`, `.python`, `.cache` (model weights and pip cache), `.tmp` (except
-  `.tmp/eval`), `.pytest_cache` and the `__pycache__` folders.
-- **Kept:** `photos/`, `references/`, `results/` (with `marks.json`), `profiles.json` and
-  its backup, `settings.json`, `run.log`, the evaluation labels and the program files. A
-  photo or copy folder from your settings is never deleted, also not when it lies inside
-  the project folder.
-- **Outside the project folder:** nothing is deleted. Copied matches stay, and so do caches
-  that FrameScout wrote into your user profile when it ran without the FrameScout scripts
-  (`%USERPROFILE%\.cache\torch` and `huggingface`, `%APPDATA%\Ultralytics`, on Linux
-  `~/.cache/torch`, `~/.cache/huggingface`, `~/.config/Ultralytics`, or the folders of your
-  `TORCH_HOME`, `HF_HOME`, `YOLO_CONFIG_DIR`); other programs may use them, delete them
-  yourself if nothing else needs them.
-- **Could not be deleted:** a file that a program holds open (for example a Python shell
-  started from `.venv`) or that you may not change is listed at the end; the rest is
-  deleted anyway, so such a program loses its environment. Close the program (on Windows,
-  clear the read-only attribute of a read-only file) and run the uninstall again.
-
-Afterwards, delete the project folder yourself to remove FrameScout completely. A Python
-you installed yourself stays in place.
+- **In the folder, deleted with it:** the program files, the private Python (`.python`), the
+  environment (`.venv`), model weights and the pip cache (`.cache`), temporary files (`.tmp`)
+  and your own data: `profiles.json` (with `profiles.json.bak`), `settings.json` (with
+  `settings.json.bak` after a conversion),
+  `references/`, `results/` (with `marks.json`), `run.log`, the evaluation labels under
+  `.tmp/eval`, and the default photo folder `photos/`. To keep any of them, copy or move
+  them to another place first.
+- **Outside the folder, kept:** your photo folders and the folders you copied matches to
+  (unless you placed them inside the FrameScout folder); caches that FrameScout wrote into your
+  user profile when it ran without the FrameScout scripts (`%USERPROFILE%\.cache\torch` and
+  `huggingface`, `%APPDATA%\Ultralytics`, on Linux `~/.cache/torch`, `~/.cache/huggingface`,
+  `~/.config/Ultralytics`), or the folders of your own `TORCH_HOME`, `HF_HOME`,
+  `YOLO_CONFIG_DIR` or `XDG_CACHE_HOME`; and Streamlit's `credentials.toml` in
+  `%USERPROFILE%\.streamlit` (on Linux `~/.streamlit`), a small file that Streamlit may write
+  when the app starts. Other programs may use these caches; delete them yourself if nothing
+  else needs them. A Python you installed yourself stays in place.
+- **A file that cannot be deleted** is held open by a program that still runs (or is
+  read-only): close the program, or clear the read-only attribute, and delete the rest.

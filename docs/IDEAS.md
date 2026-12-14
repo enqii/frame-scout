@@ -209,13 +209,159 @@ Disposition: take over → F54; roadmap P53 (2026-11-17)
 ### 4. Test scope: only what is necessary (rule)
 Disposition: take over → F55; roadmap P53 (2026-11-17)
 
+## 2026-11-23
+
+Checked against `docs/ROADMAP.md`, `docs/BACKLOG.md`, `docs/BACKLOG-DONE.md` and the earlier
+ideas (keywords: diagnostic, bug report, redact, template, generated, duplicate profile, copy
+profile, small files, file size, AND, must also, new since, newly analyzed, timing, elapsed,
+long path, MAX_PATH). The project is in a simplification phase (F56/F57), so the ideas are kept
+small; closest existing items are named where they touch an idea.
+
+### 1. Copy a diagnostic summary for a bug report, with personal paths removed
+- **Problem:** to report a problem, a user has to collect the FrameScout version, Python and
+  torch versions, device, model and the end of `run.log` by hand. `run.log` holds absolute photo
+  paths and the user name; pasted into a public issue it leaks personal data.
+- **Solution sketch:** "Copy diagnostic summary" next to "Check installation" (F15) builds a
+  short text: version file, Python/torch/torchvision versions, CUDA yes/no and GPU name, model,
+  person detection on/off, photo count, and the last ~50 lines of `run.log`. Before it is shown,
+  the home folder, the photo folders and the project folder are replaced by `%USERPROFILE%`,
+  `<photos-1>`, `<project>`. The text is shown in a code box for the user to copy; nothing is
+  sent anywhere.
+- **Affected:** a small function in `framescout_core/install_check.py` (redaction tested with
+  `tmp_path`-style strings), `framescout_ui/settings.py` or the check area, user guide
+  "Checking the installation".
+- **Effort:** S.
+- **Risks:** redaction cannot catch every personal string (e.g. a profile name or a file name
+  that contains a person's name); the UI must say "check the text before posting it".
+- **Hold point:** none.
+
+### 2. Show the generated search texts of a profile
+- **Problem:** name and context are turned into four generic English templates, features into two
+  more (`docs/ARCHITECTURE.md` → "Models and prompts"), but the user never sees them. An odd
+  ranking (e.g. "Jaguar" with context "car" still ranking animals) is hard to understand, and
+  users do not know whether a custom prompt adds anything the templates do not already say.
+- **Solution sketch:** a collapsed "Search texts used" area in the profile form lists the
+  generated templates and the custom prompts exactly as the engine encodes them, using the same
+  function the engine uses (moved to `framescout_core.profiles` if it is not there already). It
+  updates while the user types; read-only, no new setting.
+- **Affected:** `framescout_core/profiles.py`, `framescout_engine.py` (call the shared function),
+  `framescout_ui/profiles.py`, user guide "Search profiles".
+- **Effort:** S.
+- **Risks:** the engine and the preview must never drift apart (one function, a test that the
+  engine's prompt list equals the preview's); keep the area collapsed so the profile tab does not
+  get longer (A50).
+- **Hold point:** none (no change to the texts themselves).
+
+### 3. Duplicate a profile
+- **Problem:** trying a variant of a profile (another context, one more custom prompt, without
+  the reference images) means creating a new profile and retyping everything; editing the
+  original instead loses the comparison and moves its marks' meaning.
+- **Solution sketch:** "Duplicate" in the profile list creates "<name> (copy)" (next free
+  suffix) with the same fields; reference images are copied under new unique names like an
+  upload (A1), never shared, so deleting one profile's images cannot touch the other's. Marks are
+  not copied (they belong to the original profile).
+- **Affected:** `framescout_ui/profiles.py`, `framescout_core/profiles.py` and
+  `framescout_core/references.py` (copy with a unique name, tested with `tmp_path`), user guide
+  "Search profiles".
+- **Effort:** S.
+- **Risks:** the write must go through the same lock and backup path as every profile save
+  (A13, A30); a failed reference copy must not leave a half-created profile.
+- **Hold point:** none.
+
+### 4. Skip very small image files when scanning
+- **Problem:** large folders contain icons, web thumbnails and app caches (a few KB each) that
+  cost analysis time and can rank high, but are never what the user looks for. The parked idea
+  "Filter results by photo size and orientation" (2026-11-16, 5) was parked because it needs new
+  cache columns.
+- **Solution sketch:** a setting "Skip image files smaller than: off / 20 KB / 100 KB" (default
+  off). The scan compares the file size it already reads with `stat()` and leaves those files
+  out, with one log line ("N small files skipped") and a count in the photo source tab. No
+  decoding, no cache change, no result format change.
+- **Affected:** `framescout_engine.py` / `framescout_core/photos.py` (scan filter), engine CLI
+  option, `framescout_core/settings.py`, `framescout_ui/settings.py`, user guide "Photo source".
+- **Effort:** S–M.
+- **Risks:** file size is a crude stand-in for resolution (a small, heavily compressed photo is
+  skipped; a large PNG icon is not); a skipped photo's existing marks stay but it no longer appears.
+- **Hold point:** CLI option added (not breaking); arguably a search-result change, so the
+  default stays off.
+
+### 5. A "must also match" text per profile
+- **Problem:** custom prompts are combined with OR (the best of the queries counts), so
+  "dog on a beach" cannot be written as "dog" and "beach" both required; one strong part is
+  enough to rank a photo high (a beach without a dog). F6 covers what a motif is *not*; nothing
+  covers what it must *also* be.
+- **Solution sketch:** an optional "Must also match" text per profile. In `framescout_scoring` a
+  crop's text score becomes the minimum of its z-scored main text score and its z-scored score
+  for that text, so both must be high; the engine encodes it like a custom prompt, no cache
+  change. The "which text matched" line (F17) names the weaker of the two.
+- **Affected:** `framescout_scoring/__init__.py`, `framescout_engine.py`, profile validation and
+  `search_fingerprint` in `framescout_core/profiles.py`, `framescout_ui/profiles.py`,
+  `assets/profiles.example.json`, tests, user guide.
+- **Effort:** M.
+- **Risks:** CLIP's sense of a second concept on a person crop is weak (the best crop may be a
+  person crop without the beach), so the minimum may need the full-image score for the second
+  text; overlaps F6 in shape (both should share one design).
+- **Hold point:** yes – search-quality change (evaluation set first) and a `profiles.json`
+  schema addition.
+
+### 6. "Only new photos" in the results
+- **Problem:** users who add photos to the same folder after each event re-run the same profile
+  and want to look only at the photos that were not there before; today the new ones are mixed
+  into the ranking with everything they already reviewed. Marks help only once every old photo
+  is marked.
+- **Solution sketch:** the engine already knows which photos it analyzed in this run versus took
+  from the cache. It writes that as a boolean per result in `results.json`; the results toolbar
+  gets "Only new photos" (display-time filter like "Hide no match", ranks unchanged) and the
+  progress caption counts them.
+- **Affected:** `framescout_engine.py`, `framescout_core/results.py` (one optional field; old
+  files read as "not new"), `framescout_ui/results.py`, user guide "Results",
+  `docs/ARCHITECTURE.md` (result file).
+- **Effort:** M.
+- **Risks:** "new" means "analyzed in this run", so a cache cleanup or a model change marks every
+  photo new, and a renamed photo counts as new (say so in the hint); filtered pages reflow (A24
+  case); HTML gallery parity (F33); overlaps F13 (previous results).
+- **Hold point:** result file format change (added field, no invalidation).
+
+### 7. Time per phase at the end of a run
+- **Problem:** the measurements open in P10 (B) (E17 thread counts, E18 YOLO batches) and
+  any user complaint "the search is slow" need to know where the time goes – decoding, person
+  detection, embedding, scoring or gallery export – but the log shows only progress.
+- **Solution sketch:** the engine sums the wall time of each phase (decode/preprocess threads,
+  detection, forward passes, SQLite commits, scoring, export) with `time.perf_counter` and
+  writes one line at the end of `run.log`, e.g. "Time: decode 41 s, detection 63 s, embedding
+  22 s, cache 3 s, scoring 1 s, export 9 s (412 photos analyzed)". Not shown in the UI.
+- **Affected:** `framescout_engine.py`, `docs/DEVELOPMENT.md` (how to read it).
+- **Effort:** S.
+- **Risks:** decode and detection run in threads, so phase sums can exceed the wall time; label
+  them as summed thread time. No behavior change.
+- **Hold point:** none.
+
+### 8. Warn about an install folder with a long path on Windows
+- **Problem:** torch and CUDA wheels install files deep below `.venv\Lib\site-packages`; in a
+  folder with a long path (e.g. inside a nested Downloads or synced folder) the install can fail
+  on Windows with long path support off, with a pip error that does not name the cause.
+- **Solution sketch:** `Install-FrameScout.bat` checks the length of the project path before
+  creating `.venv`; above a threshold (e.g. 80 characters) it prints that the install may fail
+  and suggests a shorter folder such as `C:\FrameScout`, then continues. The `.sh` script needs
+  no such check (Linux has no such limit); the `.bat`/`.sh` parity rule (`CLAUDE.md`) gets a
+  stated exception for it.
+- **Affected:** `Install-FrameScout.bat`, user guide "Installation details".
+- **Effort:** S.
+- **Risks:** not observed in this project yet (I47): measure the deepest path of the pinned torch
+  build first; if no realistic folder reaches 260 characters, document it as a known limit
+  instead.
+- **Hold point:** none (warning only, no download).
+
 ## 2026-12-07
 
 Checked against `docs/ROADMAP.md`, `docs/BACKLOG.md`, `docs/BACKLOG-DONE.md` and the earlier
 ideas (keywords: undo, last mark, per folder, by folder, subfolder, sample, random, sleep,
 standby, battery, duplicate profile, copy a profile, all of, combine, install.log, partial).
 Closest existing items are named where they touch an idea. Sized with I47 in mind: each idea
-is small and names what it would leave out.
+is small and names what it would leave out. "Duplicate a profile" and an AND search were
+also found in this run but are left out: the 2026-11-23 section already has them (its ideas 3
+and 5). Idea 5 is related to its idea 1 (diagnostic summary) but covers a failed install,
+before the app can run.
 
 ### 1. Undo the last mark
 - **Problem:** with "Hide photos marked as no match" on, a mis-click on "No" makes the photo
@@ -286,38 +432,7 @@ is small and names what it would leave out.
 - **Hold point:** runtime check on Windows needed ("not runtime-tested" otherwise); additive
   CLI option.
 
-### 5. Duplicate a profile
-- **Problem:** to try a variant of a profile (other search texts, another reference weight)
-  the user has to create a new profile and re-enter every field and upload the references
-  again, or change the working profile and lose its settings.
-- **Solution sketch:** a "Duplicate" button in the profile form creates "<name> (copy)" (next
-  free name) with the same fields and the reference images hard-linked or copied into the new
-  profile's `references/<slug>/` (the same helper the rename uses), saved through the normal
-  locked save of `profiles.json`. Marks are not copied (they belong to the original's results).
-- **Affected:** `framescout_ui` profile area, `framescout_core.profiles` (tested with
-  `tmp_path`), user guide "Profiles".
-- **Effort:** S.
-- **Risks:** must never overwrite an existing reference file or profile (existing rules apply);
-  a duplicated name with a different slug must not collide (`profile_slugs`).
-- **Hold point:** no (no schema change).
-
-### 6. "Must also show" texts per profile (AND search)
-- **Problem:** CLIP handles compositions poorly: "a dog on a beach" ranks dogs anywhere and
-  empty beaches high. Custom prompts are combined by their best match (OR), so there is no way
-  to ask for two things in one photo. F6 covers the opposite ("not this").
-- **Solution sketch:** an optional "Must also show" text per profile; in `framescout_scoring` a
-  photo's score becomes `min(z_main, z_also)` over the full image (crops are often too tight for
-  the second motif), so both must score above average. The text is encoded like a custom
-  prompt; no cache change.
-- **Affected:** profile validation and `search_fingerprint`, `framescout_scoring`,
-  `framescout_engine.py`, profile form, `assets/profiles.example.json`, tests, user guide.
-- **Effort:** M.
-- **Risks:** combining with crops and reference images needs a clear rule; the min may bury
-  photos where one motif is small; best designed together with F6 so both use one mechanism.
-- **Hold point:** yes: additive `profiles.json` field (schema change) and search quality
-  (needs a local evaluation set, E32/E20).
-
-### 7. An install log for failed installs
+### 5. An install log for failed installs
 - **Problem:** when `Install-FrameScout.bat` fails (download cut off, pip resolver error, proxy),
   the reason scrolls past in a console window that the user closes; reporting the problem
   means running the installer again and copying text by hand.

@@ -319,13 +319,13 @@ def test_the_engine_offers_a_quick_search_without_profiles():
     keywords = {k.arg: ast.unparse(k.value) for k in add_argument_call('--quick-query').keywords}
     assert 'nargs' not in keywords and 'action' not in keywords
     search = search_node()
-    # the profile of the text, never together with --profiles or --character
+    # the profile of the text, never together with --profiles
     [branch] = [node for node in ast.walk(search) if quick_test(node) and 'quick_profile' in called(node)]
     [call] = [node for node in ast.walk(branch)
               if isinstance(node, ast.Call) and getattr(node.func, 'id', '') == 'quick_profile']
     assert ast.unparse(call.args[0]) == 'args.quick_query'
     [refused] = [node for node in branch.body if isinstance(node, ast.If)
-                 and {'args.profiles', 'args.character'} <= {ast.unparse(n) for n in ast.walk(node.test)}]
+                 and 'args.profiles' in {ast.unparse(n) for n in ast.walk(node.test)}]
     assert 'error' in called(refused)
 
 
@@ -469,7 +469,7 @@ def test_the_engine_offers_an_analysis_without_a_search():
     assert assigned == ['args.analyze_only']
     [branch] = [node for node in ast.walk(search) if analyze_test(node) and 'error' in called(node)]
     [refused] = [node for node in branch.body if isinstance(node, ast.If) and 'error' in called(node)]
-    assert {'args.profiles', 'args.character', 'args.quick_query', 'like', 'args.scores_file'} <= {
+    assert {'args.profiles', 'args.quick_query', 'like', 'args.scores_file'} <= {
         ast.unparse(n) for n in ast.walk(refused.test)}
     # no profile: no search text is encoded and no reference image read
     assert any(ast.unparse(node) == 'profiles = []' for node in branch.body)
@@ -521,7 +521,7 @@ def test_the_status_of_an_analysis_says_so_from_its_first_phase():
     assert ast.unparse(final.args[2]) == "'analysis' if args.analyze_only else 'search'"
 
 
-@pytest.mark.parametrize('extra', [['--profiles', 'p.json'], ['--character', 'Red car'], ['--quick-query=dog'],
+@pytest.mark.parametrize('extra', [['--profiles', 'p.json'], ['--quick-query=dog'],
                                    ['--scores-file', 'scores.json']])
 def test_an_analysis_refuses_a_search_and_says_so_in_its_status(tmp_path, extra):
     # runs the engine up to its argument check (no model load); needs the engine's own

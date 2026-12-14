@@ -10,12 +10,11 @@ folder does not look into it; the quick search cleans its own folder (auto_clean
 analyzed photos by their image similarity with the cached vector of one photo (the part
 shown on its card) and writes to the same folder.
 """
-import os
 from pathlib import Path
 
 from .photos import raw_fallbacks
 from .profiles import generic_prompts
-from .thumbnails import FULL_IMAGE_LABEL, crop_label
+from .thumbnails import FULL_IMAGE_LABEL
 
 QUICK_DIR = 'quick'
 QUICK_GALLERY = 'quick.html'
@@ -26,8 +25,8 @@ QUICK_QUERY_MAX = 300
 def quick_profile(query):
     """Return the search profile of a quick search for query, as load_profiles builds one of that name.
 
-    White space (also line breaks) is joined to single spaces; the text is not split at
-    "|" as a --character is. Raises ValueError for an empty text or one longer than
+    White space (also line breaks) is joined to single spaces; the text is searched as typed
+    (e.g. not split at "|"). Raises ValueError for an empty text or one longer than
     QUICK_QUERY_MAX characters.
     """
     name = ' '.join(str(query).split())
@@ -53,38 +52,12 @@ def like_profile(photo, part):
 def like_crop(labels, part):
     """Return the index of the crop of a cache row whose label (as the gallery shows it) is part.
 
-    labels: the crop labels stored in the cache row (crop_label maps the legacy ones).
-    Raises ValueError naming the parts the row has if it has no such part.
+    labels: the crop labels stored in the cache row. Raises ValueError naming the parts the
+    row has if it has no such part.
     """
-    shown = [crop_label(label) for label in labels]
-    if part in shown:
-        return shown.index(part)
-    raise ValueError(f'The photo has no part "{part}" with these AI settings, only: {", ".join(shown)}.')
-
-
-def like_scan_path(photo, scanned, same_file=os.path.samefile):
-    """Return the path by which the scan names photo, the photo of "Find similar".
-
-    The cache keys a photo by the path the scan found it at, and the photo and its shot are
-    left out by that path: a photo given by another path to the same file (other letter case,
-    a link or junction, a mapped drive) is looked up by the scanned one. scanned: the scan's
-    photos and RAW files. Only files of the same name (ignoring case) are compared with
-    same_file, so the scan is not stat-ed once per photo; photo itself if none is the same
-    file (e.g. a photo outside the searched folders).
-    """
-    photo = Path(photo)
-    # by the text: Windows paths compare equal ignoring case, the cache's keys do not
-    if any(str(path) == str(photo) for path in scanned):
-        return photo
-    name = photo.name.casefold()
-    for path in scanned:
-        if path.name.casefold() == name:
-            try:
-                if same_file(path, photo):
-                    return path
-            except OSError:
-                continue
-    return photo
+    if part in labels:
+        return labels.index(part)
+    raise ValueError(f'The photo has no part "{part}" with these AI settings, only: {", ".join(labels)}.')
 
 
 def like_labels_fit(labels, count):
@@ -164,50 +137,6 @@ def quick_folders_differ(searched, folders):
     which the engine searches those that exist. The order does not matter.
     """
     return {str(folder) for folder in searched} != {str(folder) for folder in folders}
-
-
-def quick_scope_text(photos, searched, not_analyzed, partners=0):
-    """Return what the app says before a quick search: how many photos it searches and how many not.
-
-    photos: the photos counted in the folders; searched, not_analyzed, partners: the counts
-    of quick_scope: the photos analyzed and searched, those not analyzed, and the
-    partners whose shot is searched through another file of it.
-    """
-    if photos <= 0:
-        return 'No supported photos found in these folders: there is nothing to search.'
-    searched = min(max(searched, 0), photos)
-    partners = min(max(partners, 0), photos - searched)
-    not_analyzed = min(max(not_analyzed, 0), photos - searched - partners)
-    if not searched and not partners:
-        return (f'None of the {photos:,} photos is analyzed with these AI settings yet, so a quick search finds '
-                'nothing. Start a search with your profiles first: it analyzes them.')
-    if searched == photos:
-        return f'All {photos:,} photos are analyzed with these AI settings and searched.'
-    shots = 'its shot' if partners == 1 else 'their shots'
-    through = f'another file of {shots} (the same picture in another format) is searched'
-
-    def rest(count):
-        return 'the other photo is' if count == 1 else f'the other {count:,} are'
-
-    if not searched:
-        # every photo searched is a partner, searched through another file of its shot
-        if partners == photos:
-            lead = 'The photo is' if photos == 1 else f'The {photos:,} photos are'
-        else:
-            lead = f'{partners:,} of {photos:,} photos {"is" if partners == 1 else "are"}'
-        itself = 'itself' if partners == 1 else 'themselves'
-        text = f'{lead} not analyzed with these AI settings {itself}, but {through}'
-        if not_analyzed:
-            text += f'; {rest(not_analyzed)} not searched until a search with your profiles analyzes them'
-        return text + '.'
-    text = f'{searched:,} of {photos:,} photos are analyzed with these AI settings and searched'
-    if not_analyzed:
-        others = f'{not_analyzed:,} {"is" if not_analyzed == 1 else "are"}' if partners else rest(not_analyzed)
-        text += f'; {others} not searched until a search with your profiles analyzes them'
-    if partners:
-        lead = ('1 other is' if partners == 1 else f'{partners:,} others are') if not_analyzed else rest(partners)
-        text += f'; {lead} not analyzed, but {through}'
-    return text + '.'
 
 
 def quick_note(searched, not_analyzed, like=False):
