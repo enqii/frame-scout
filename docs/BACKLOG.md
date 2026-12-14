@@ -195,11 +195,6 @@ analysis from 2026-10-20 (state v1.1), extended by every pull request since. IDs
       dependency (hold point). Found on 2026-11-12 in a simplification review.
       Triage 2026-11-13: decided separately and later; the UI rebuild P32–P37 stays within
       Streamlit. **Question:** Streamlit or a local server with an HTML frontend.
-- [ ] `ready` **A61 – "takes up to under 2 min" in the search summary:** with all photos analyzed, the
-      line before a search reads "… writes the galleries, which takes up to under 2 min at
-      the speed of earlier searches": the short duration "under 2 min"
-      (`framescout_core/estimate.py`, `duration_text`) follows "up to". Found in the browser
-      check of A58. Triage 2026-12-14: goes away with the time estimate in roadmap P61 (F57 D).
 
 ### Installation / project
 
@@ -461,34 +456,8 @@ analysis from 2026-10-20 (state v1.1), extended by every pull request since. IDs
       2026-11-17: the list goes on the roadmap (P54). Decided 2026-11-17: line (2) (own
       uninstaller) is removed (I57, roadmap P57; done 2026-12-08 in PR #167); all other lines
       stay open. Decided 2026-12-14: line (8) (time estimate) shrinks to "N of M photos" (F57 D,
-      roadmap P61). **Question:**
+      roadmap P61; done 2026-12-14 in [PR #176](https://github.com/enqii/frame-scout/pull/176)). **Question:**
       which of the other numbered lines go or shrink. Size S (list, done in P54), then M–L per decision. Idea of 2026-11-17.
-- [ ] `ready` **F57 – Second simplification round after I44:** functions that grew through chains
-      of review follow-ups (rough line counts, tests about twice as many): (A) RAW fallback for
-      truncated JPEG partners (E46 → E53 → E57, about 200 lines: `jpeg_scans_missing`, the
-      per-thread strict loading in `framescout_images.py`, the truncated/retry part of
-      `RawFallback`; E30 stays; gives up: a truncated JPEG with a RAW partner is analyzed with
-      its gray rest); (B) path identities in the photo scan (A28, A37, about 80–100 lines;
-      simple rule: follow folder links, visit each folder once by `realpath`, loop protection
-      stays; gives up: a hard-linked photo or one share listed by drive letter and UNC path is
-      searched twice); (C) `cleanup.py` leftovers (about 120 lines: `_file_system_now`,
-      `project_temp_cleanup`, the `_PROBES` reuse, the `marks_profiles` category, the legacy
-      `vorschaubilder/` galleries); (D) time estimate "finishing" speeds and throughput records
-      (F12/F16, about 80 lines; product decision); (E) quick search `quick_scope_text` and
-      `like_scan_path` (E61, about 60 lines); (F) `run_status.started_in_time` (about 15
-      lines). Kept on purpose: the marks backup (F1), the re-check under the run lock before a
-      deletion, `NEVER_DELETED`, the root probe (I44), RAW+JPEG pairing, `broken_files` (A40).
-      Affected: `framescout_core/photos.py`, `framescout_images.py`, `framescout_engine.py`,
-      `cleanup.py`, `marks.py`, `estimate.py`, `quick.py`, `run_status.py`, their tests, docs.
-      Risks: (A) and (B) change which photos are analyzed or counted. Decided 2026-11-17: (C), (E), (F) go in
-      roadmap P56, (A) and (B) in P58 (both remove); (D) stays open as `decision` (product
-      decision: keep or shrink the time estimate). Decided 2026-12-14: (D) shrinks the time
-      estimate to a plain "N of M photos" progress (roadmap P61; A61 goes with it). (C), (E), (F) done 2026-12-08 in
-      [PR #166](https://github.com/enqii/frame-scout/pull/166); (A), (B) done 2026-12-08 in
-      [PR #170](https://github.com/enqii/frame-scout/pull/170) (the per-thread strict loading
-      stays for E59's HEIF/AVIF). Size
-      M (all letters: about 550 lines of code and 1,000–1,200 of tests less). Idea of
-      2026-11-17.
 - [ ] `ready` **F58 – Show the generated search texts in the profile form:** name and context
       become four generic English texts and the features two more (`generic_prompts`), but the
       form never shows them, so users repeat them in custom texts or do not see why a nickname

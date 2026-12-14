@@ -24,8 +24,8 @@ done are in [docs/ROADMAP-DONE.md](ROADMAP-DONE.md).
       page change below the results grid (I58, A60; kind `code`) (done 2026-12-14 in PR #175)
 
 ### P61 – Shrink the time estimate (removal, added 2026-12-14)
-- [ ] Replace the remaining-time estimate and its throughput records by a plain "N of M
-      photos" progress (F57 D, closes A61; kind `code`)
+- [x] Replace the remaining-time estimate and its throughput records by a plain "N of M
+      photos" progress (F57 D, closes A61; kind `code`) (done 2026-12-14 in PR #176)
 
 ### P62 – Guard the photo scan (added 2026-12-14)
 - [ ] Leave out system, recycle bin and thumbnail cache folders, and ask before searching a

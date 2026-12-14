@@ -220,3 +220,5 @@ have their own IDs in `docs/BACKLOG.md`. The roadmap lines of finished work are 
 - [x] **A58 – Parts of A52 that the second pass could not check** – done 2026-12-08, [PR #165](https://github.com/enqii/frame-scout/pull/165); findings A60, A61
 - [x] **I58 – Streamlit asks for an e-mail address and writes `~/.streamlit` on the first start** – done 2026-12-14, [PR #175](https://github.com/enqii/frame-scout/pull/175)
 - [x] **A60 – A page change below the results grid leaves the view at the bottom** – done 2026-12-14, [PR #175](https://github.com/enqii/frame-scout/pull/175)
+- [x] **A61 – "takes up to under 2 min" in the search summary** – done 2026-12-14, [PR #176](https://github.com/enqii/frame-scout/pull/176) (the time estimate is removed)
+- [x] **F57 – Second simplification round after I44** – (C), (E), (F) done 2026-12-08, [PR #166](https://github.com/enqii/frame-scout/pull/166); (A), (B) done 2026-12-08, [PR #170](https://github.com/enqii/frame-scout/pull/170); (D) done 2026-12-14, [PR #176](https://github.com/enqii/frame-scout/pull/176)
