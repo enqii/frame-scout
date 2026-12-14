@@ -20,8 +20,8 @@ done are in [docs/ROADMAP-DONE.md](ROADMAP-DONE.md).
       detection results is a hold point) – deferred 2026-11-02 by user: needs home PC hardware
 
 ### P60 – Small fixes (added 2026-12-14)
-- [ ] Streamlit's e-mail prompt and `~/.streamlit` on the first start, and the view after a
-      page change below the results grid (I58, A60; kind `code`)
+- [x] Streamlit's e-mail prompt and `~/.streamlit` on the first start, and the view after a
+      page change below the results grid (I58, A60; kind `code`) (done 2026-12-14 in PR #175)
 
 ### P61 – Shrink the time estimate (removal, added 2026-12-14)
 - [ ] Replace the remaining-time estimate and its throughput records by a plain "N of M

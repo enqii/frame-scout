@@ -195,12 +195,6 @@ analysis from 2026-10-20 (state v1.1), extended by every pull request since. IDs
       dependency (hold point). Found on 2026-11-12 in a simplification review.
       Triage 2026-11-13: decided separately and later; the UI rebuild P32–P37 stays within
       Streamlit. **Question:** Streamlit or a local server with an HTML frontend.
-- [ ] `ready` **A60 – A page change below the results grid leaves the view at the bottom:** after
-      "Next page", "Previous page" or "Go to the first undecided photo" below the grid, the
-      scroll position stays where it was, so the user sees the last cards of the new page and
-      has to scroll up through all 48 to reach its first one (at 420 px width about
-      25,000 px). The page box above the grid does not have the problem. Found in the browser
-      check of A58.
 - [ ] `ready` **A61 – "takes up to under 2 min" in the search summary:** with all photos analyzed, the
       line before a search reads "… writes the galleries, which takes up to under 2 min at
       the speed of earlier searches": the short duration "under 2 min"
@@ -283,17 +277,6 @@ analysis from 2026-10-20 (state v1.1), extended by every pull request since. IDs
       the four IDs by hand (the reasons stay: "on Linux", "which needs numpy", "change the
       SHA and its version comment together", "the private Python that Install-FrameScout.bat
       downloads"). Found on 2026-11-17 in PR #154. Size XS.
-
-- [ ] `ready` **I58 – Streamlit asks for an e-mail address and writes `~/.streamlit` on the first start:**
-      `streamlit_args` (`framescout_core/app_instance.py`) runs Streamlit with
-      `--server.headless false` but without `--server.showEmailPrompt false`, so the first start
-      on a computer without `~/.streamlit/credentials.toml` shows Streamlit's e-mail prompt in the
-      start window and waits for Enter, then writes that file into the user profile (seen on the
-      WSL2 test machine: a 21-byte file from the day of the first Linux start). It is the one file
-      the app writes outside its folder on every computer, so deleting the folder does not remove
-      it (the user guide names it). Fix: pass `--server.showEmailPrompt false`; check on Windows
-      that no `%USERPROFILE%\.streamlit` appears, then drop it from the user guide's list. Found
-      on 2026-12-08 in PR #167. Size XS.
 
 ### Features (from [docs/IDEAS.md](IDEAS.md))
 

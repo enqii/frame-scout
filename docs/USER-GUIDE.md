@@ -376,8 +376,8 @@ for this profile, not only those shown, with a red line at the last photo shown 
 it shows whether good matches end well before that line or go on past it. Scores are relative to the
 search (see "What the numbers mean"), so a gap or bend in the bars is no threshold of certainty.
 Results of an earlier version have no chart. Below the photos
-the buttons **Previous page** and **Next page** and the page number repeat the page box (the
-page stays where the browser is scrolled, so scroll up to the first photo of the new page).
+the buttons **Previous page** and **Next page** and the page number repeat the page box; they
+scroll the window up to the first photo of the new page.
 Switching to another entry of "Results of" and back keeps the page you were on and "Hide no
 match".
 
@@ -616,9 +616,7 @@ script opened (it may keep its temporary files in `.tmp`), and any program start
   user profile when it ran without the FrameScout scripts (`%USERPROFILE%\.cache\torch` and
   `huggingface`, `%APPDATA%\Ultralytics`, on Linux `~/.cache/torch`, `~/.cache/huggingface`,
   `~/.config/Ultralytics`), or the folders of your own `TORCH_HOME`, `HF_HOME`,
-  `YOLO_CONFIG_DIR` or `XDG_CACHE_HOME`; and Streamlit's `credentials.toml` in
-  `%USERPROFILE%\.streamlit` (on Linux `~/.streamlit`), a small file that Streamlit may write
-  when the app starts. Other programs may use these caches; delete them yourself if nothing
-  else needs them. A Python you installed yourself stays in place.
+  `YOLO_CONFIG_DIR` or `XDG_CACHE_HOME`. Other programs may use these caches; delete them
+  yourself if nothing else needs them. A Python you installed yourself stays in place.
 - **A file that cannot be deleted** is held open by a program that still runs (or is
   read-only): close the program, or clear the read-only attribute, and delete the rest.

@@ -40,6 +40,9 @@ call the app production-ready.
   similar" (real CLIP vectors), "Clean up storage" with entries in every category and their
   deletion, a search of 6,150 photos (about 5 min, 0 errors) with reload, second tab and time
   estimate, the header at 420–1280 px (emulated widths) and the tooltips of the results toolbar.
+  The pager below the grid scrolling to the first card of the new page (A60, profile results
+  only, 420 and 1280 px), and Streamlit started without its e-mail prompt writing nothing into
+  an empty home folder (I58; not checked on Windows).
 - The conversion of earlier names (I43) on Linux (WSL2): the app (`AppTest`) with an old
   `profiles.json` and `settings.json`, and the engine's "Find similar" (`--like`, no model) on a
   cache with only `Gesamtbild` rows and a `vorschaubilder/` folder.
@@ -439,9 +442,9 @@ cache rows, marks, references and galleries. All deletes are permanent. Rules to
 - **Uninstall:** there is no uninstaller; deleting the project folder uninstalls FrameScout. The
   scripts and the app write into that folder (`.python`, `.venv`, `.cache`, `.tmp`, the user's
   files) except for what the user guide lists as staying outside it: caches written without the
-  scripts' cache variables, the folders of a user's own cache variables, Streamlit's
-  `~/.streamlit/credentials.toml` (I58), and copy folders that lie outside it (photo folders
-  are only read).
+  scripts' cache variables, the folders of a user's own cache variables, and copy folders that
+  lie outside it (photo folders are only read). Streamlit runs without its e-mail prompt, so it
+  writes no `~/.streamlit/credentials.toml`.
 - **Linux** (F47): `Install-`, `Start-` and `Check-FrameScout.sh` (bash, LF
   endings by `.gitattributes`, mode 100755 in git) do what their `.bat` files do, with the same
   exit codes; `tests/test_linux_scripts.py` checks the shared lines and runs them on Linux.
