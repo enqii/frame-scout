@@ -208,8 +208,7 @@ the folder of a manual run is used instead of the cached copy.
 
 **Analyze ahead** (in the "Search" tab, below Start) analyzes the photos without a search, for example overnight, so
 that a later search only has to rank them. The section shows the current search model and
-person detection setting, how many photos are analyzed with them already and, if an earlier
-search measured a speed, a rough duration. A JPEG or HEIC whose shot is analyzed through its RAW
+person detection setting and how many photos are analyzed with them already. A JPEG or HEIC whose shot is analyzed through its RAW
 file (or another file of the shot) counts as analyzed. Press **Analyze photos now** to start; the
 button is disabled while a search, an analysis or a cleanup runs, when none of the listed photo
 folders exists and when the search model cannot be used; a line below it says which and in which
@@ -219,7 +218,7 @@ since. If the drive of the results may run short of space, a warning is shown he
 Analyses only help a search with
 the same search model and person detection settings: after a change of these, the photos are
 analyzed again. An analysis changes no results: the galleries, `results.json`, marks and the
-last quick search stay as they are. Progress, "time left" and **Stop** are in the same "Search" tab, below the button;
+last quick search stay as they are. Progress and **Stop** are in the same "Search" tab, below the button;
 "Keep the PC responsive" applies as for a search. A photo edited after its analysis counts as
 not analyzed.
 
@@ -285,8 +284,8 @@ text or the reference weight) skips loading the person detector and shows "Nothi
 analyze – ranking only"; the detector is loaded only when a photo has to be analyzed.
 
 An analysis started with "Analyze ahead" is shown here too: "Analysis running
-…" with its progress and **Stop**, "about N min left" for the analysis alone (there is no scoring
-or gallery step) and afterwards "The last analysis finished successfully" with the number of
+…" with its progress ("N of M photos") and **Stop** (there is no scoring or gallery step) and
+afterwards "The last analysis finished successfully" with the number of
 newly analyzed photos and those already in the cache. An interrupted or failed analysis is
 described as such, not as a search run. If no photo needed a new analysis, the progress line says
 "All photos are analyzed already", or, if some photos could not be read, "No photo newly analyzed –
@@ -295,20 +294,9 @@ some could not be analyzed, see the log". Only one search or analysis runs at a 
 Before a search the "Search" tab summarizes what it will do: how many photos were found, how many
 are already analyzed with the current settings and how many remain to analyze (a JPEG or HEIC
 whose shot is analyzed through its RAW file counts as analyzed, as for "Analyze ahead"; a photo
-that cannot be decoded at all stays "to analyze"). If an earlier
-search with the same settings (search model, person detection) ran on the same device, it also
-gives a rough duration for the analysis, plus an upper bound for scoring and writing the
-galleries if earlier searches measured those; otherwise it says the search shows how long it
-takes after its first minutes. While the search analyzes photos, the progress line adds "about 25 min
-left" once about a minute of analysis has been measured (during the analysis it includes
-scoring and the galleries once earlier searches measured them; otherwise the line says "left for
-the analysis"; after the analysis, also on a repeat search whose photos were all analyzed
-before, it names the time left for scoring and the galleries at those speeds); if no photo is finished for five
-minutes (e.g. a very large file), it leaves the time out until the search moves on again. The
-duration before the start comes from the last search with these settings that measured at
-least five minutes (or from a shorter one if there was none). These times are rough: they are
-rounded generously (never to seconds) and change with what else the PC is doing. The gallery
-part assumes that every thumbnail is new, so on a repeat search it is an overestimate. A photo
+that cannot be decoded at all stays "to analyze"). It names no duration: it depends on the
+photos, the device and what else the PC is doing. While the search runs, the progress line shows
+"N of M photos" for the analysis and the scoring and "N of M matches" for the galleries. A photo
 that you edited after its analysis counts as not yet analyzed; one edited while the page is open
 counts as analyzed until you press "Recount".
 
