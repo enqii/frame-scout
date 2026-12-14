@@ -5,7 +5,7 @@ import os
 import time
 from pathlib import Path
 
-from .names import AVIF_EXT, EXT, HEIF_EXT, RAW_EXT
+from .names import AVIF_EXT, EXT, HEIF_EXT, RAW_EXT, is_system_folder
 from .paths import script
 
 
@@ -29,8 +29,10 @@ SKIPPED_EXTENSIONS_SHOWN = 5
 # files without an extension); stats: {path: (mtime_ns, size)} of the paths and raw_pairs as the scan saw them, which the app compares with the cache rows (empty
 # by default: a photo without one is looked at when needed). The default is a
 # plain dict, so that a scan can be pickled and copied; it is shared, so the stats
-# of a scan are never changed
-PhotoScan = collections.namedtuple('PhotoScan', 'paths raw_pairs unsupported stats', defaults=({},))
+# of a scan are never changed. system_folders: how many subfolders the scan left out as
+# system, recycle bin or thumbnail cache folders (framescout_core.names.is_system_folder)
+PhotoScan = collections.namedtuple('PhotoScan', 'paths raw_pairs unsupported stats system_folders',
+                                   defaults=({}, 0))
 
 # Whether this Python environment can read AVIF (Pillow built with libavif), HEIC/HEIF
 # (pillow-heif) and camera RAW (rawpy) files.
@@ -154,6 +156,11 @@ def scan_each_folder(folders, extensions=EXT, exclude=None):
     The output folder exclude is left out wherever its resolved path is reached, also
     through a link; reached by such another path, it is scanned like any folder.
 
+    Subfolders named like system, recycle bin or thumbnail cache folders
+    (framescout_core.names.is_system_folder) are not entered, so deleted photos and
+    thumbnail copies are not searched; they are counted in system_folders. A listed folder
+    itself is always walked, whatever its name.
+
     The modification time and size of each photo and skipped RAW file are kept in stats:
     the app compares them with the cache rows without reading them again (a RAW file's for
     a quick search).
@@ -161,6 +168,7 @@ def scan_each_folder(folders, extensions=EXT, exclude=None):
     exclude_key = None if exclude is None else _real_key(exclude)
     found = [[] for _ in folders]
     unsupported = [collections.Counter() for _ in folders]
+    system_folders = [0] * len(folders)
     seen, stats = set(), {}
     real = collections.deque((index, Path(folder)) for index, folder in enumerate(folders))
     links = collections.deque()
@@ -182,7 +190,9 @@ def scan_each_folder(folders, extensions=EXT, exclude=None):
                 is_file = not is_dir and entry.is_file()
             except OSError:
                 continue
-            if is_dir:
+            if is_dir and is_system_folder(entry.name):
+                system_folders[index] += 1
+            elif is_dir:
                 (links if _is_link(entry) else real).append((index, path))
             elif is_file:
                 suffix = path.suffix.lower()
@@ -197,10 +207,10 @@ def scan_each_folder(folders, extensions=EXT, exclude=None):
     while real or links:
         walk(*(real.popleft() if real else links.popleft()))
     scans = []
-    for paths, counts in zip(found, unsupported):
+    for paths, counts, left_out in zip(found, unsupported, system_folders):
         photos, pairs = _shot_pairs(paths)
         scans.append(PhotoScan(sorted(photos), sorted(pairs), counts,
-                               {p: stats[p] for p in (*photos, *pairs) if p in stats}))
+                               {p: stats[p] for p in (*photos, *pairs) if p in stats}, left_out))
     return scans
 
 
@@ -344,6 +354,17 @@ def output_folder_problem(folders, output):
     return None
 
 
+def broad_folders(folders, home):
+    """Return the photo folders of folders that are a whole drive or the home folder home.
+
+    folders and home are resolved paths. A search of a drive root (also a network share's
+    root) or of the home folder itself also analyzes program icons, browser caches and
+    screenshots, so the app asks before it starts one; a folder inside them is not asked about.
+    """
+    home_key = _folder_key(home)
+    return [folder for folder in folders if folder.parent == folder or _folder_key(folder) == home_key]
+
+
 def missing_folders_message(folders):
     """Return the error for a search none of whose photo folders exists."""
     if len(folders) == 1:
@@ -439,13 +460,14 @@ def remembered_scans(memory, folders, extensions=EXT, exclude=None, recount=Fals
 
 def join_scans(scans):
     """Return one PhotoScan of the PhotoScans of several folders (the app counts each folder on its own)."""
-    paths, pairs, unsupported, stats = [], [], collections.Counter(), {}
+    paths, pairs, unsupported, stats, system_folders = [], [], collections.Counter(), {}, 0
     for scan in scans:
         paths += scan.paths
         pairs += scan.raw_pairs
         unsupported.update(scan.unsupported)
         stats.update(scan.stats)
-    return PhotoScan(sorted(paths), sorted(pairs), unsupported, stats)
+        system_folders += scan.system_folders
+    return PhotoScan(sorted(paths), sorted(pairs), unsupported, stats, system_folders)
 
 
 def _files(count, kind=''):
@@ -460,6 +482,10 @@ def skipped_lines(scan, decoders=ALL_DECODERS):
     folder has such files; they are not named again as an unsupported extension.
     """
     lines = []
+    if scan.system_folders:
+        noun = 'folder' if scan.system_folders == 1 else 'folders'
+        lines.append(f'{scan.system_folders} system, recycle bin or thumbnail cache {noun} left out '
+                     '(e.g. $RECYCLE.BIN, System Volume Information, @eaDir, .Trash-1000).')
     if scan.raw_pairs:
         example = scan.raw_pairs[0].name
         example = f'e.g. {example}' if len(scan.raw_pairs) > 1 else example

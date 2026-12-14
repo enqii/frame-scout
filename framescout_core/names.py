@@ -1,4 +1,5 @@
-"""File names: the supported image extensions (EXT, AVIF_EXT, HEIF_EXT, RAW_EXT) and the slugs of profile names."""
+"""File names: the supported image extensions (EXT, AVIF_EXT, HEIF_EXT, RAW_EXT), the system folders the
+photo scan leaves out and the slugs of profile names."""
 import hashlib
 import re
 import unicodedata
@@ -12,6 +13,21 @@ AVIF_EXT = frozenset({'.avif'})
 HEIF_EXT = frozenset({'.heic', '.heif'})
 RAW_EXT = frozenset({'.dng', '.cr2', '.cr3', '.nef', '.arw', '.orf', '.rw2', '.raf', '.pef', '.srw'})
 EXT = frozenset({'.jpg', '.jpeg', '.png', '.webp', '.bmp', '.tif', '.tiff'}) | AVIF_EXT | HEIF_EXT | RAW_EXT
+
+# Folders the photo scan never enters below a photo folder (casefolded names): recycle
+# bins and system folders of Windows drives and thumbnail copies of Synology NAS, which
+# hold deleted photos and low-resolution copies. Only names that tools write themselves,
+# so that no folder of the user's own photos is left out; a folder of such a name that
+# the user lists as a photo folder is searched.
+SYSTEM_FOLDER_NAMES = frozenset({'$recycle.bin', 'system volume information', '@eadir'})
+# and the trash folders .Trash-<user id> that Linux desktops write on removable drives
+SYSTEM_FOLDER_PREFIX = '.trash-'
+
+
+def is_system_folder(name):
+    """True if the photo scan leaves out a subfolder of this name (SYSTEM_FOLDER_NAMES, SYSTEM_FOLDER_PREFIX)."""
+    name = name.casefold()
+    return name in SYSTEM_FOLDER_NAMES or name.startswith(SYSTEM_FOLDER_PREFIX)
 
 
 # Lowercase Latin letters that Unicode decomposition does not reduce to ASCII (all of
