@@ -19,30 +19,34 @@ done are in [docs/ROADMAP-DONE.md](ROADMAP-DONE.md).
 - [~] (B) Measure thread counts and YOLO batches on a real CPU and GPU (E17, E18; changing
       detection results is a hold point) – deferred 2026-11-02 by user: needs home PC hardware
 
-### P55 – Browser check of the interface (added 2026-11-17)
-- [x] Check the open parts of A52, A53 and A54 in a real browser: page change of the
-      results, "Clean up storage" with entries, person crops, a long run, the state line at
-      narrow widths (A58; kind `docs`) (done 2026-12-08; findings A60, A61)
+### P60 – Small fixes (added 2026-12-14)
+- [ ] Streamlit's e-mail prompt and `~/.streamlit` on the first start, and the view after a
+      page change below the results grid (I58, A60; kind `code`)
 
-### P56 – Simplify without losing a feature (added 2026-11-17)
-- [x] Remove the leftovers in `cleanup.py`, the quick search and `run_status.py`: no
-      feature lost (F57 C, E, F; kind `code`) (done 2026-12-08 in PR #166)
+### P61 – Shrink the time estimate (removal, added 2026-12-14)
+- [ ] Replace the remaining-time estimate and its throughput records by a plain "N of M
+      photos" progress (F57 D, closes A61; kind `code`)
 
-### P57 – Remove the own uninstaller (added 2026-11-17)
-- [x] Remove `framescout_uninstall.py`, `framescout_core/uninstall.py`,
-      `Uninstall-FrameScout.bat/.sh` and their tests; README and user guide say that
-      uninstalling means deleting the folder, and what stays outside it (I57, F56 (2); kind
-      `code-risky`; I19 is closed by it) (done 2026-12-08 in PR #167; finding I58)
+### P62 – Guard the photo scan (added 2026-12-14)
+- [ ] Leave out system, recycle bin and thumbnail cache folders, and ask before searching a
+      whole drive or the home folder (F62, F64; kind `code`)
 
-### P58 – Simplify the photo scan and the RAW fallback (added 2026-11-17)
-- [x] Remove the RAW fallback for truncated JPEGs and the path identities of the photo
-      scan (F57 A, B; kind `code`) (done 2026-12-08 in PR #170)
+### P63 – Cut-off search texts (added 2026-12-14)
+- [ ] Log which search texts the search model cuts off (F63; kind `code`)
 
-### P59 – Drop the legacy names (added 2026-11-17)
-- [x] One migration with a backup, then remove `Gesamtbild`, `results/vorschaubilder/`,
-      `LEGACY_PHOTO_FOLDER`, the profile field `franchise` and the CLI option `--character`
-      (I43; kind `code-risky`; breaking: `profiles.json` schema and CLI, decided 2026-11-17)
-      (done 2026-12-09 in PR #171)
+### P64 – Undo the last mark (added 2026-12-14)
+- [ ] "Undo last mark" in the results toolbar (F65; kind `code`)
+
+### P65 – Bug reports (added 2026-12-14)
+- [ ] Keep the log of the previous run and copy a diagnostic summary with personal paths
+      removed (F66, F67; kind `code`)
+
+### P66 – Disk space before copying (added 2026-12-14)
+- [ ] Warn before copying matches to a drive without enough free space (F69; kind `code`)
+
+### P67 – Profile form (added 2026-12-14)
+- [ ] Show the generated search texts in the profile form, and duplicate a profile (F58,
+      F59; kind `code`)
 
 ### P4b – Search models (evaluate at home first; paused by user decision 2026-10-27)
 - [ ] Evaluate the offered search models and trim the list (E32; the user labels a new
