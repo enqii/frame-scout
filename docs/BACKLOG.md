@@ -498,17 +498,6 @@ analysis from 2026-10-20 (state v1.1), extended by every pull request since. IDs
       helper in `framescout_core/results.py` (tested), user guide. Risks: counts only the top N
       (say so); a filtered grid reflows pages (A24). **Question:** placement in the results
       toolbar (UX). Size S–M. Ideas of 2026-12-07 (2) and 2026-12-14 (3).
-- [ ] `ready` **F62 – Leave out system, recycle bin and thumbnail cache folders in the photo
-      scan:** USB disks and NAS shares hold `$RECYCLE.BIN`, `System Volume Information`, `@eaDir`
-      (Synology thumbnails) and `.Trash-<uid>`; the scan walks them, so deleted photos and
-      low-resolution copies come back as results. Sketch: a short fixed list of folder names the
-      scan never enters, unless the user chose that folder itself; the scan's log line names how
-      many were left out. No setting (own exclusions stay F8). Affected:
-      `framescout_core/photos.py`, `framescout_core/names.py`, a scan test, ARCHITECTURE (search
-      pipeline), user guide. Risks: real photos in a folder of that name are no longer searched,
-      so the list names only folders that tools write themselves; their cache rows stay until
-      "Clean up storage". Hold point: none (list decided in triage 2026-12-14). Size S. Idea of
-      2026-11-30 (1).
 - [ ] `ready` **F63 – Report search texts that the search model cuts off:** CLIP reads at most 77
       tokens (SigLIP fewer) and open_clip silently cuts the rest, so a long custom text or
       features field searches for less than written. Sketch: the engine counts the tokens with
@@ -518,14 +507,6 @@ analysis from 2026-10-20 (state v1.1), extended by every pull request since. IDs
       Face tokenizers report lengths differently (one small helper per kind; a pure helper on
       token lists is testable without torch). Hold point: none (message only). Size S. Idea of
       2026-11-30 (2).
-- [ ] `ready` **F64 – Ask before searching a whole drive or the user profile folder:** choosing
-      `C:\`, `D:\` or `%USERPROFILE%` by mistake analyzes program icons and browser caches, grows
-      the cache by gigabytes and fills the results with screenshots. Sketch: when a photo folder
-      is a drive root or the home folder itself, the start button asks once for a confirmation;
-      subfolders are never asked about; the CLI is unchanged. Affected:
-      `framescout_core/photos.py` or `paths.py` (a pure check, tested), `framescout_ui/run.py`,
-      user guide. Risks: a dedicated photo disk sees one extra question. Hold point: none. Size
-      S. Idea of 2026-11-30 (7).
 - [ ] `ready` **F65 – Undo the last mark:** with "Hide photos marked as no match" on, a mis-click
       on "No" makes the photo vanish at once (A24 reflow), and finding it means paging through
       the results. Sketch: the last few mark changes of the session stay in `st.session_state`;

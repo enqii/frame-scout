@@ -28,8 +28,8 @@ done are in [docs/ROADMAP-DONE.md](ROADMAP-DONE.md).
       photos" progress (F57 D, closes A61; kind `code`) (done 2026-12-14 in PR #176)
 
 ### P62 – Guard the photo scan (added 2026-12-14)
-- [ ] Leave out system, recycle bin and thumbnail cache folders, and ask before searching a
-      whole drive or the home folder (F62, F64; kind `code`)
+- [x] Leave out system, recycle bin and thumbnail cache folders, and ask before searching a
+      whole drive or the home folder (F62, F64; kind `code`) (done 2026-12-14 in PR #177)
 
 ### P63 – Cut-off search texts (added 2026-12-14)
 - [ ] Log which search texts the search model cuts off (F63; kind `code`)
