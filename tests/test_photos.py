@@ -589,6 +589,15 @@ def test_scan_searches_a_system_folder_the_user_chose_itself(tmp_path):
     assert scan.paths == [photo] and scan.system_folders == 0
 
 
+def test_a_listed_system_folder_inside_another_listed_folder_is_searched(tmp_path):
+    # the walk of the outer folder leaves it out, so it is not searched as part of it
+    inner, below = tmp_path / '@eaDir', tmp_path / '.Trash-1000' / 'files'
+    photo = touch(inner / 'a.jpg')
+    kept, dropped = distinct_folders([tmp_path, inner, below, inner / 'sub'])
+    assert kept == [tmp_path, inner, below] and [d[0] for d in dropped] == [inner / 'sub']
+    assert [scan.paths for scan in scan_each_folder(kept)] == [[], [photo], []]
+
+
 def test_join_scans_adds_up_the_system_folders(tmp_path):
     touch(tmp_path / 'one' / '@eaDir' / 'a.jpg')
     touch(tmp_path / 'two' / '@eaDir' / 'b.jpg')
