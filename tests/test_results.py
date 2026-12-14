@@ -163,10 +163,13 @@ def test_the_results_have_a_pager_below_the_grid():
     functions = app_functions()
     for name, page_key, progress in (('show_profile_results', 'key', 'progress'),
                                      ('show_quick_results', "'quick_page'", None)):
-        # the last two statements: the cards, then the pager with the page box of this view
-        *_, cards, pager = [node.value for node in functions[name].body
-                            if isinstance(node, ast.Expr) and isinstance(node.value, ast.Call)]
-        assert [call_name(cards), call_name(pager)] == ['draw_cards', 'bottom_pager']
+        # the last statements: the cards, the pager with the page box of this view, then the
+        # scroll to the first card after a page change below the grid, in the container of the cards
+        *_, cards, pager, scroll = [node.value for node in functions[name].body
+                                    if isinstance(node, ast.Expr) and isinstance(node.value, ast.Call)]
+        assert [call_name(cards), call_name(pager), call_name(scroll)] == ['draw_cards', 'bottom_pager',
+                                                                           'scroll_to_gallery']
+        assert ast.unparse(scroll.args[0]) == ast.unparse(cards.args[2])
         assert ast.unparse(pager.args[0]) == page_key
         assert (ast.unparse(pager.args[4]) if len(pager.args) > 4 else None) == progress
     # each button of the pager sets the page box through go_to_page, to its own page
