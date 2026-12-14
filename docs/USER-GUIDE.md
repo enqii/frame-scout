@@ -184,6 +184,20 @@ followed, but each folder is searched once, even if it is reachable through seve
 A photo with several hard links or file links, or one share listed by its drive letter and
 by its UNC path, may be searched (and shown) once per path.
 
+Recycle bins, system folders and thumbnail caches below a photo folder are left out:
+`$RECYCLE.BIN`, `System Volume Information`, `@eaDir` (thumbnails of Synology NAS) and
+`.Trash-<number>` (Linux trash on removable drives), whatever the case of their names. They
+hold deleted photos and small copies that would otherwise come back as results; the tab and
+the search log say how many were left out. A folder of such a name that you list yourself
+is searched.
+
+A photo folder that is a whole drive (e.g. `D:\`) or your home folder (`%USERPROFILE%`)
+also contains program icons, browser caches and screenshots. **Start search** and
+**Analyze photos now** therefore ask once before they search it ("Yes, start the
+search"); the answer holds for the browser session until the folder list changes. A
+subfolder is never asked about, nor are the quick search and "Find similar", which analyze
+nothing; the command line does not ask.
+
 The tab shows how many photos each folder holds. To keep the app fast on large or network
 folders, the count is made once per browser session and again only when you change the
 folder list or the readable formats, or press **Recount**; "Counted at" shows when. Photos

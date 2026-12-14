@@ -128,7 +128,15 @@ user decision (a multilingual model is E21, a hold point).
   reached by two paths that do not resolve to the same one (one share by drive letter and by
   UNC path, a bind mount, a link the server of a share resolves), is searched once per path;
   an output folder reached by such a path is scanned, and a loop of server-resolved links is
-  walked until the system rejects the path. A photo is
+  walked until the system rejects the path. Below a listed folder the scan does not enter
+  folders that tools write themselves (`framescout_core.names.is_system_folder`: recycle bins,
+  `System Volume Information`, Synology's `@eaDir`, `.Trash-<uid>`; case-insensitive) and
+  counts them in `PhotoScan.system_folders` for the skipped-files line; a listed folder is
+  walked whatever its name. Known limit: cache rows of photos in such folders from earlier
+  searches stay; "Clean up storage" lists them only once the files are gone. The app
+  asks once per browser session and folder list before a search with profiles or an analysis
+  of a folder that `broad_folders` calls a drive root or the home folder; the CLI does not.
+  A photo is
   named in galleries and `results.json` by `photo_name` (folder label plus relative path).
   Cache rows and marks are keyed by the absolute path.
 - Extensions come from `EXT`; Pillow reads JPEG, PNG, WebP, BMP, TIFF, AVIF, `pillow-heif` adds
