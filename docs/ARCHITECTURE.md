@@ -357,8 +357,7 @@ exit code, message; atomic, at most one write a second, best effort). It takes t
 the cheap argument checks and exits with code 3 (`EXIT_BUSY`) if another search holds it for five
 seconds. Additive fields keep `STATUS_FORMAT` 1 and older apps ignore them: `analyze_only` (F18).
 The app shows the progress as "N of M photos" (matches while the galleries are written) and
-names no duration (F57 D); the fields `rate`, `throughput`, `thumbnails` and `finishing` of
-status files written before are ignored and dropped by the next run.
+names no duration.
 
 "Running" is derived on every rerun and every two seconds from the lock and the status file, not
 from the session's process handle, so a reload, another tab or another session shows the run and
