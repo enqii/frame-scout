@@ -579,7 +579,8 @@ def test_scan_leaves_out_system_recycle_bin_and_thumbnail_folders(tmp_path):
     assert scan.system_folders == 5
     # a folder of a similar name is searched
     other = touch(tmp_path / 'eaDir' / 'b.jpg')
-    assert scan_photos(tmp_path).paths == [other, photo]
+    own = touch(tmp_path / '.Trash-old photos' / 'c.jpg')
+    assert scan_photos(tmp_path).paths == [own, other, photo]
 
 
 def test_scan_searches_a_system_folder_the_user_chose_itself(tmp_path):
