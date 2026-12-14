@@ -45,7 +45,9 @@ def streamlit_args(script, port):
     """The arguments of "streamlit" that run the app script on port of 127.0.0.1 and open the browser.
 
     Without the e-mail prompt Streamlit neither waits for Enter on the first start nor writes
-    ~/.streamlit/credentials.toml, so the app writes nothing outside its folder.
+    ~/.streamlit/credentials.toml. The welcome message stays on, since it prints the app's
+    address in the start window; it also lets Streamlit offer its agent-skills card, whose
+    "don't ask again" writes ~/.streamlit/.skills_nudge_dismissed.
     """
     return ['run', str(script), '--server.address', APP_HOST, '--server.port', str(port),
             '--server.headless', 'false', '--browser.gatherUsageStats', 'false',

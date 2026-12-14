@@ -617,6 +617,10 @@ script opened (it may keep its temporary files in `.tmp`), and any program start
   `huggingface`, `%APPDATA%\Ultralytics`, on Linux `~/.cache/torch`, `~/.cache/huggingface`,
   `~/.config/Ultralytics`), or the folders of your own `TORCH_HOME`, `HF_HOME`,
   `YOLO_CONFIG_DIR` or `XDG_CACHE_HOME`. Other programs may use these caches; delete them
-  yourself if nothing else needs them. A Python you installed yourself stays in place.
+  yourself if nothing else needs them. A Python you installed yourself stays in place. If an AI
+  coding assistant is installed on the computer, Streamlit may show a card that offers to
+  install its "agent skills": "don't ask again" writes the small file
+  `%USERPROFILE%\.streamlit\.skills_nudge_dismissed` (on Linux `~/.streamlit`), and installing
+  writes skill folders into the FrameScout folder or a folder above it.
 - **A file that cannot be deleted** is held open by a program that still runs (or is
   read-only): close the program, or clear the read-only attribute, and delete the rest.
