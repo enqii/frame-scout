@@ -312,8 +312,9 @@ def distinct_folders(folders):
 
     folders: resolved paths in the order listed. A folder listed twice is searched once, and
     a folder inside another listed folder is searched as part of it, so no photo is found
-    twice through the list. kept: the folders to search, in list order; dropped: (folder,
-    why) of the others. Folders are compared by their paths (_folder_key); a folder that
+    twice through the list. A folder whose path below the listed folder passes a system
+    folder (is_system_folder) is kept, because the walk of the outer folder leaves that
+    out. kept: the folders to search, in list order; dropped: (folder, why) of the others. Folders are compared by their paths (_folder_key); a folder that
     two listed paths reach in other ways (e.g. one share by drive letter and by UNC path)
     is searched once per path.
     """
@@ -328,7 +329,8 @@ def distinct_folders(folders):
     keys = [_folder_key(f) for f in unique]
     kept = []
     for folder, key in zip(unique, keys):
-        parent = next((f for f, k in zip(unique, keys) if _inside_key(key, k)), None)
+        parent = next((f for f, k in zip(unique, keys) if _inside_key(key, k) and
+                       not any(map(is_system_folder, folder.parts[len(f.parts):]))), None)
         if parent is None:
             kept.append(folder)
         else:
