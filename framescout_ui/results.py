@@ -40,9 +40,39 @@ EXPORT_POPOVER_WIDTH = 440
 EXPORT_POPOVER = 'export_copy'
 
 
+# the session state key of the request to scroll to the first card of the page drawn next
+SCROLL_REQUEST = 'scroll_to_gallery'
+
+
 def go_to_page(key, page):
-    """Show page of the gallery whose page box has key (on_click of the pager below the grid)."""
+    """Show page of the gallery whose page box has key (on_click of the pager below the grid).
+
+    The browser keeps its scroll position across the run, which would leave the user at the
+    last cards of the new page; scroll_to_gallery moves the view to its first card.
+    """
     st.session_state[key] = page
+    st.session_state[SCROLL_REQUEST] = True
+
+
+def scroll_to_gallery(gallery_key):
+    """Scroll the page to the top of the gallery container gallery_key once after a page change below the grid.
+
+    Drawn after the cards, so the container exists when the script runs; the margin keeps
+    the first row below Streamlit's header bar.
+    """
+    if not st.session_state.pop(SCROLL_REQUEST, False):
+        return
+    # a block: every script runs in the page's global scope, where a second top-level const
+    # of the same name would fail
+    st.html(f'''<script>
+{{
+  const gallery = document.querySelector('.st-key-{gallery_key}');
+  if (gallery) {{
+    gallery.style.scrollMarginTop = '4.5rem';
+    gallery.scrollIntoView({{block: 'start'}});
+  }}
+}}
+</script>''', unsafe_allow_javascript=True)
 
 
 @st.cache_data(show_spinner=False, max_entries=4)  # the profiles' and the quick search's
@@ -352,9 +382,11 @@ def show_profile_results(results, name, photo_folders, model, find_disabled, too
     # a new container for every profile, page and card count: in a fragment rerun with fewer
     # cards (the shorter last page) the cards of the previous page stayed in the browser
     # (checked in Edge with Streamlit 1.66; a st.empty placeholder did not help)
-    draw_cards(shown, THUMBS, f'gallery_{names.index(name)}_{page}_{len(shown)}', find_disabled,
-               has_closest_line(entry['cards']), profile=name, can_mark=can_mark)
+    gallery_key = f'gallery_{names.index(name)}_{page}_{len(shown)}'
+    draw_cards(shown, THUMBS, gallery_key, find_disabled, has_closest_line(entry['cards']), profile=name,
+               can_mark=can_mark)
     bottom_pager(key, page, pages, 'results_' + widget_id(name) + '_', progress)
+    scroll_to_gallery(gallery_key)
 
 
 def show_score_distribution(entry):
@@ -460,6 +492,7 @@ def show_quick_results(results, folders, model, find_disabled, toolbar):
     shown = page_cards(entry['cards'], page, GALLERY_PAGE_SIZE)
     show_review(entry['cards'], QUICK_THUMBS, None, False, find_disabled)  # the large preview, without marks
     # a new container for every page and card count, as in show_profile_results
-    draw_cards(shown, QUICK_THUMBS, f'quick_gallery_{page}_{len(shown)}', find_disabled,
-               has_closest_line(entry['cards']))
+    gallery_key = f'quick_gallery_{page}_{len(shown)}'
+    draw_cards(shown, QUICK_THUMBS, gallery_key, find_disabled, has_closest_line(entry['cards']))
     bottom_pager('quick_page', page, pages, 'quick_')
+    scroll_to_gallery(gallery_key)
