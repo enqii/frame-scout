@@ -119,7 +119,8 @@ user decision (a multilingual model is E21, a hold point).
 ### Photo folders and formats
 
 - A search covers a list of photo folders (A25). `distinct_folders` drops duplicates and
-  folders inside another listed folder (by normalized path); missing folders
+  folders inside another listed folder (by normalized path), unless the path between them
+  passes a system folder, which that folder's walk leaves out; missing folders
   are left out with a log line, it is an error only if none exists. An output folder equal to
   or containing a photo folder is an error. `scan_each_folder` follows folder links and walks
   each folder once by its resolved path (`realpath`; links into walked folders and loops add
@@ -134,7 +135,7 @@ user decision (a multilingual model is E21, a hold point).
   counts them in `PhotoScan.system_folders` for the skipped-files line; a listed folder is
   walked whatever its name. Known limit: cache rows of photos in such folders from earlier
   searches stay; "Clean up storage" lists them only once the files are gone. The app
-  asks once per browser session and folder list before a search with profiles or an analysis
+  asks once per browser session and set of such folders before a search with profiles or an analysis
   of a folder that `broad_folders` calls a drive root or the home folder; the CLI does not.
   A photo is
   named in galleries and `results.json` by `photo_name` (folder label plus relative path).
