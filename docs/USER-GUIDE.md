@@ -373,7 +373,7 @@ photo itself opens it large in a dialog (see "Reviewing one photo at a time").
 
 Above the photos sits one row: the selector "Results of", the counts of the profile ("12 match
 · 30 no match · 58 undecided"; hover over them for how to mark), the checkbox **Hide no match**,
-the page box, the button **Review one by one** (see "Reviewing one photo at a time") and the menu
+the button **Undo last mark**, the page box, the button **Review one by one** (see "Reviewing one photo at a time") and the menu
 **Export and copy**. The menu holds "Open gallery in browser", "Download HTML (without
 thumbnails)" and "Open results folder", then "Copy N marked photos" and "Export list" (see below); each
 of its buttons closes it, so you see the message of a copy or an export below the row. The quick search result has the same row with the menu **Gallery and folder**.
@@ -432,6 +432,12 @@ Match; orange frame, orange button and a dimmed photo for No (blue and orange ca
 without red and green). "Hide no match" hides the rejected ones within the page you
 are looking at only, so the pages keep their photos and ranks; a caption tells how many
 are hidden, and a page where every photo was rejected says so (see the next page).
+
+**Undo last mark** takes back your latest change of a mark in the list shown, on a card or in
+the review dialog, also for a photo that "Hide no match" has just hidden; click it again for
+the change before, up to ten. It knows only the changes made in this browser tab since it was
+opened or reloaded. If the mark was changed since in another tab, it stays as it is and a
+message says so.
 
 Below the photos a caption per profile shows your progress, e.g. "100 photos: 30 match,
 30 no match, 40 undecided. The first undecided photo is #61 on page 2." (or "Every photo

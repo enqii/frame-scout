@@ -498,15 +498,6 @@ analysis from 2026-10-20 (state v1.1), extended by every pull request since. IDs
       helper in `framescout_core/results.py` (tested), user guide. Risks: counts only the top N
       (say so); a filtered grid reflows pages (A24). **Question:** placement in the results
       toolbar (UX). Size S–M. Ideas of 2026-12-07 (2) and 2026-12-14 (3).
-- [ ] `ready` **F65 – Undo the last mark:** with "Hide photos marked as no match" on, a mis-click
-      on "No" makes the photo vanish at once (A24 reflow), and finding it means paging through
-      the results. Sketch: the last few mark changes of the session stay in `st.session_state`;
-      "Undo last mark" in the results toolbar writes the old state back through the marks API
-      under its lock, skipping with a notice if the mark changed in between (another tab).
-      Nothing new on disk; lost on a browser reload (tooltip); not in the HTML gallery. Affected:
-      `framescout_ui/results.py`, `framescout_ui/marks.py`, possibly a helper in
-      `framescout_core/marks.py` (tested), user guide. Hold point: none. Size S. Idea of
-      2026-12-07 (1).
 - [ ] `ready` **F66 – Keep the log of the previous run:** `start_run` truncates `run.log`, so a
       quick second try erases the log of the failure. Sketch: rename `run.log` to
       `run.previous.log` before the start (replacing the older one); the run area offers both;

@@ -316,7 +316,10 @@ engine never writes it and the cleanup never deletes it (`NEVER_DELETED`). Write
 `marks.json.lock` and replace atomically; every write first copies the previous valid content to
 `marks.json.bak` (F1, one generation). `restore_marks` keeps a damaged file as
 `marks.json.broken-<date>` and restores the backup, only on the user's click. Marks of unbound
-photos are removed only by the cleanup category the user ticks.
+photos are removed only by the cleanup category the user ticks. "Undo last mark" (F65) keeps
+the last ten mark changes of a browser session in `st.session_state` only (nothing on disk, lost
+on a reload) and writes the previous state back with `save_mark(..., expected=...)`, which
+changes the mark under the lock only if it is still the state this session set.
 `require_profile` refuses a mark or copy-folder save for a name that is no longer in
 `profiles.json` (A33); rename and deletion of a profile move or delete its marks and copy folder
 under the same locks after `profiles.json` was saved (A22). Copying (`copy_photos`) is flat,
