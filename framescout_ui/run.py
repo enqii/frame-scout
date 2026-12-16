@@ -243,7 +243,7 @@ def show_status(active):
             st.success(f'The last {name} finished successfully ({finished_at}).'
                        + (' ' + analysis_result_text(status) if analysis_only(status) else ''))
             if message:  # e.g. photos the cache could not be read for
-                st.warning(message)
+                st.warning(plain(message))
         elif phase == 'interrupted':
             st.warning(f"The last {name} was interrupted{': ' + message if message else '.'} "
                        'Photos analyzed so far are in the cache; start again to resume.')
