@@ -12,7 +12,7 @@ from framescout_core.locks import RunLock, lock_held
 from framescout_core.run_status import (ALL_ANALYZED, FINAL_PHASES, LOADING_DETECTOR, NOTHING_NEW, RUN_LOCK, RUN_STATUS,
                                         StatusReporter, analysis_only, analysis_result_text, final_status,
                                         nothing_new_message, read_status, run_active, run_name, start_summary,
-                                        status_fraction, status_text, stopped_status, write_status)
+                                        keep_previous_log, status_fraction, status_text, stopped_status, write_status)
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -486,3 +486,26 @@ def test_a_finished_analysis_names_its_counts_and_leaves_the_results():
     assert one.startswith('1 photo newly analyzed, 1 already in the cache, 1 could not be analyzed (see the log).')
     # counts that are missing or no numbers count as none
     assert analysis_result_text({'new': 'x'}).startswith('0 photos newly analyzed, 0 already in the cache.')
+
+
+# --- the log of the previous run ---
+
+def test_keep_previous_log_replaces_the_older_one(tmp_path):
+    log, previous = tmp_path / 'run.log', tmp_path / 'run.previous.log'
+    previous.write_text('oldest', encoding='utf-8')
+    log.write_text('failed run', encoding='utf-8')
+    assert keep_previous_log(log, previous) is None
+    assert previous.read_text(encoding='utf-8') == 'failed run' and not log.exists()
+    # no log yet: nothing to keep, the previous one stays
+    assert keep_previous_log(log, previous) is None
+    assert previous.read_text(encoding='utf-8') == 'failed run'
+
+
+def test_keep_previous_log_returns_the_error_and_keeps_the_log(tmp_path):
+    log = tmp_path / 'run.log'
+    log.write_text('failed run', encoding='utf-8')
+    # the target cannot be replaced (here: a folder of that name)
+    (tmp_path / 'run.previous.log').mkdir()
+    (tmp_path / 'run.previous.log' / 'x').write_text('', encoding='utf-8')
+    assert isinstance(keep_previous_log(log, tmp_path / 'run.previous.log', attempts=1), OSError)
+    assert log.read_text(encoding='utf-8') == 'failed run'

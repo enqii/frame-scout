@@ -17,7 +17,7 @@ from framescout_core.paths import EXAMPLE_PROFILES_FILE
 from framescout_core.photos import available_decoders, supported_extensions
 from framescout_core.quick import QUICK_DIR, QUICK_GALLERY
 from framescout_core.results import RESULTS_FILE, open_command, openable_photo, reveal_command
-from framescout_core.run_status import RUN_LOCK, RUN_STATUS
+from framescout_core.run_status import PREVIOUS_RUN_LOG, RUN_LOCK, RUN_LOG, RUN_STATUS
 from framescout_core.settings import SETTINGS_FILE
 
 
@@ -28,7 +28,8 @@ SETTINGS = BASE / SETTINGS_FILE  # the user's settings, not in the repository
 EXAMPLE_PROFILES = BASE / EXAMPLE_PROFILES_FILE
 REFS = BASE / 'references'
 RESULTS = BASE / 'results'
-LOG = BASE / 'run.log'
+LOG = BASE / RUN_LOG
+PREVIOUS_LOG = BASE / PREVIOUS_RUN_LOG
 # held by the engine while it runs, and its phase and progress
 LOCK = RESULTS / RUN_LOCK
 STATUS = RESULTS / RUN_STATUS

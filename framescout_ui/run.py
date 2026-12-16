@@ -13,10 +13,10 @@ from framescout_core.locks import RunLock, lock_held
 from framescout_core.models import MODELS
 from framescout_core.quick import quick_scope
 from framescout_core.run_status import (FINAL_PHASES, PHASE_LABELS, StatusReporter, analysis_only, analysis_result_text,
-                                        read_status, run_active, run_name, status_fraction,
+                                        keep_previous_log, read_status, run_active, run_name, status_fraction,
                                         status_text, stopped_status, write_status)
 
-from .common import BASE, LOCK, LOG, LOW_SPACE_TTL, RESULTS, STATUS, plain
+from .common import BASE, LOCK, LOG, LOW_SPACE_TTL, PREVIOUS_LOG, RESULTS, STATUS, plain
 from .settings import AI_LABELS
 
 
@@ -35,12 +35,14 @@ def run_state():
 
 
 def start_run(cmd, analyze_only=False):
-    """Start the engine with cmd unless a search is running; return None, or why it was not started.
+    """Start the engine with cmd unless a search is running; return None, or a note for the user: why
+    it was not started, or that the log of the previous run could not be kept.
 
     The app holds the engine's run lock while it starts it, so two tabs or sessions cannot
     start at the same time; the status "starting" shows the run until the engine takes the
     lock over. analyze_only: cmd is an analysis without a search, which its status
-    says from "starting" on.
+    says from "starting" on. The log of the run before is kept as PREVIOUS_LOG; if it cannot
+    be renamed, the run starts anyway and overwrites it.
     """
     RESULTS.mkdir(parents=True, exist_ok=True)
     lock = RunLock(LOCK)
@@ -51,6 +53,7 @@ def start_run(cmd, analyze_only=False):
         current = read_status(STATUS)
         if run_active(current, False, engine_alive):
             return 'Another search is being started.'
+        not_kept = keep_previous_log(LOG, PREVIOUS_LOG)
         with LOG.open('w', encoding='utf-8', buffering=1) as log_handle:
             proc = subprocess.Popen(cmd, cwd=str(BASE), env=cache_env(), stdout=log_handle, stderr=subprocess.STDOUT)
         st.session_state.process = proc
@@ -61,6 +64,9 @@ def start_run(cmd, analyze_only=False):
             proc.poll()
             return (f'The search was not started: {STATUS} cannot be written (it may be open in another '
                     'program). Try again in a moment.')
+        if not_kept:
+            return (f'The log of the previous run could not be kept as {PREVIOUS_LOG.name} ({not_kept}), so the new '
+                    f'run overwrote {LOG.name}.')
         return None
     finally:
         lock.release()
@@ -266,3 +272,9 @@ def show_status(active):
         lines = LOG.read_text(encoding='utf-8', errors='replace').splitlines()
         with st.expander('Live log', expanded=now_active):
             st.code('\n'.join(lines[-35:]) or 'No output yet', language='text')
+    if PREVIOUS_LOG.exists():
+        # the run before the last one, e.g. a failure followed by a quick second try
+        lines = PREVIOUS_LOG.read_text(encoding='utf-8', errors='replace').splitlines()
+        with st.expander('Log of the run before'):
+            st.caption(f'The end of {PREVIOUS_LOG.name} in the FrameScout folder; the file has the whole log.')
+            st.code('\n'.join(lines[-35:]) or 'No output', language='text')

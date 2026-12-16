@@ -1,10 +1,11 @@
 """The status file of a search run, how the app reads it, and the summary the app shows before a run."""
 import json
+import os
 import time
 from datetime import datetime
 from pathlib import Path
 
-from ._common import _replace_with_retry
+from ._common import _replace_with_retry, _retry
 
 
 # One search at a time per output folder: the engine holds RUN_LOCK in the output
@@ -12,6 +13,10 @@ from ._common import _replace_with_retry
 # app reads to show a run again after a browser reload, in another tab or session.
 RUN_LOCK = 'run.lock'
 RUN_STATUS = 'run-status.json'
+# the app's log of the engine's output in the project folder, and the log of the run before,
+# kept so that a quick second try does not erase the log of a failure
+RUN_LOG = 'run.log'
+PREVIOUS_RUN_LOG = 'run.previous.log'
 STATUS_FORMAT = 1
 # phases in run order; the app writes "starting", the engine the others
 PHASE_LABELS = {
@@ -93,6 +98,23 @@ class StatusReporter:
             return False
         self._written = self.clock()
         return True
+
+
+def keep_previous_log(log, previous, attempts=5, retry_delay=0.1):
+    """Rename the run log log to previous, replacing an older one, before a run writes log anew.
+
+    Returns None (also without a log), or the OSError if it cannot be renamed, e.g. while
+    another program holds it open on Windows; the log is then left as it is. The tries are
+    retry_delay seconds apart, since every app tab reads the log every two seconds.
+    """
+    def rename():
+        if os.path.exists(log):
+            os.replace(log, previous)
+    try:
+        _retry(rename, attempts, retry_delay)
+    except OSError as exc:
+        return exc
+    return None
 
 
 def write_status(path, status, attempts=1, retry_delay=0.05):
