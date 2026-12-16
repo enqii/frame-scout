@@ -15,7 +15,7 @@ from framescout_core.marks import (CARD_KEY_PREFIX, CARD_STYLE, MARKS_BACKUP, MA
                                    MARK_MATCH, MARK_NO_MATCH, MARK_OPEN, MARK_STATES, MARK_STYLE_STREAMLIT,
                                    ReviewProgress, delete_marks, hidden_text, hide_no_match, mark_counts_text, mark_style, marks_backup,
                                    marks_restore_offer, progress_text, read_marks, remove_marks, rename_marks,
-                                   restore_marks, review_progress, save_marks)
+                                   restore_marks, review_progress, save_mark, save_marks)
 from framescout_core.paths import CONSTRAINTS_FILE
 from framescout_core.profiles import UnknownProfileError
 from framescout_core.results import page_cards
@@ -282,6 +282,41 @@ def test_marks_are_saved_only_for_a_profile_of_the_profiles_file(tmp_path):
     with pytest.raises(UnknownProfileError):
         save_marks(tmp_path / 'new' / MARKS_FILE, 'Cat', {'a.jpg': MARK_MATCH}, profiles_file=profiles)
     assert not (tmp_path / 'new' / MARKS_FILE).exists()
+
+
+# --- one mark with its previous state, and its undo ----------------------------------------
+
+def test_save_mark_returns_the_state_it_replaced(tmp_path):
+    path = tmp_path / 'results' / MARKS_FILE
+    assert save_mark(path, 'Red car', 'a.jpg', MARK_NO_MATCH) == MARK_OPEN
+    assert save_mark(path, 'Red car', 'a.jpg', MARK_MATCH) == MARK_NO_MATCH
+    assert read_marks(path) == {'Red car': {'a.jpg': MARK_MATCH}}
+    assert save_mark(path, 'Red car', 'a.jpg', MARK_OPEN) == MARK_MATCH
+    assert read_marks(path) == {}
+
+
+def test_an_undo_writes_back_only_a_mark_that_is_unchanged(tmp_path):
+    path = tmp_path / MARKS_FILE
+    save_marks(path, 'Red car', {'a.jpg': MARK_NO_MATCH, 'b.jpg': MARK_MATCH})
+    # the undo of "a.jpg: open -> no match": the mark is still no match, so it goes back
+    assert save_mark(path, 'Red car', 'a.jpg', MARK_OPEN, expected=MARK_NO_MATCH) == MARK_NO_MATCH
+    assert read_marks(path) == {'Red car': {'b.jpg': MARK_MATCH}}
+    # another tab changed b.jpg from match to no match since: the undo of "open -> match"
+    # leaves the newer mark and reports it
+    save_marks(path, 'Red car', {'b.jpg': MARK_NO_MATCH})
+    before = path.read_bytes()
+    assert save_mark(path, 'Red car', 'b.jpg', MARK_OPEN, expected=MARK_MATCH) == MARK_NO_MATCH
+    assert path.read_bytes() == before
+
+
+def test_save_mark_only_for_a_profile_of_the_profiles_file(tmp_path):
+    profiles = profiles_file(tmp_path / 'profiles.json', 'Dog')
+    path = tmp_path / MARKS_FILE
+    save_marks(path, 'Red car', {'a.jpg': MARK_MATCH})
+    before = path.read_bytes()
+    with pytest.raises(UnknownProfileError):
+        save_mark(path, 'Red car', 'a.jpg', MARK_OPEN, expected=MARK_MATCH, profiles_file=profiles)
+    assert path.read_bytes() == before
 
 
 def test_an_unreadable_profiles_file_saves_no_marks(tmp_path):

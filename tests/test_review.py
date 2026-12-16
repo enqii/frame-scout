@@ -114,7 +114,7 @@ def test_the_review_dialog_is_a_streamlit_dialog_with_its_buttons():
     dialog = functions['review_dialog']
     assert any(ast.unparse(d).startswith('st.dialog(') for d in dialog.decorator_list)
     found = buttons(dialog)
-    # each choice saves through save_marks (review_choice) and shows the next undecided photo
+    # each choice saves through save_photo_mark (review_choice) and shows the next undecided photo
     for label, state in (('Match', 'MARK_MATCH'), ('No match', 'MARK_NO_MATCH'), ('Skip', 'None')):
         assert found[label]['on_click'] == 'review_choice'
         assert found[label]['args'].endswith(f', {state})')
@@ -123,7 +123,7 @@ def test_the_review_dialog_is_a_streamlit_dialog_with_its_buttons():
         assert found[label]['on_click'] == 'review_step' and 'shortcut' in found[label]
     assert found['Open photo']['on_click'] == 'open_photo'
     assert 'find_similar_button' in {ast.unparse(n.func) for n in ast.walk(dialog) if isinstance(n, ast.Call)}
-    assert 'save_marks' in {ast.unparse(n.func) for n in ast.walk(functions['review_choice']) if isinstance(n, ast.Call)}
+    assert 'save_photo_mark' in {ast.unparse(n.func) for n in ast.walk(functions['review_choice']) if isinstance(n, ast.Call)}
 
 
 def calls_in(node):
@@ -165,9 +165,9 @@ def test_unreadable_marks_are_neither_named_nor_written_against():
     choice = functions['review_choice']
     assert 'load_marks()[0]' not in ast.unparse(choice)
     guards = [n for n in ast.walk(choice) if isinstance(n, ast.If) and 'marks_error' in ast.unparse(n.test)]
-    assert guards and isinstance(guards[0].body[-1], ast.Return) and 'save_marks' not in calls_in(guards[0])
+    assert guards and isinstance(guards[0].body[-1], ast.Return) and 'save_photo_mark' not in calls_in(guards[0])
     assert guards[0].lineno < next(n.lineno for n in ast.walk(choice)
-                                   if isinstance(n, ast.Call) and ast.unparse(n.func) == 'save_marks')
+                                   if isinstance(n, ast.Call) and ast.unparse(n.func) == 'save_photo_mark')
     named = [n for n in ast.walk(functions['review_dialog'])
              if isinstance(n, ast.IfExp) and 'review_state_text' in calls_in(n.body)]
     assert len(named) == 1 and 'can_mark' in ast.unparse(named[0].test)
