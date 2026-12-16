@@ -460,8 +460,10 @@ cache rows, marks, references and galleries. All deletes are permanent. Rules to
   file, system, torch/torchvision, AI settings, photo count and the last 50 lines of `run.log` and
   `run.previous.log`, shown in a code box to copy; nothing is sent. `redact` replaces the
   FrameScout folder, the home folder and each photo folder (as listed and resolved; with `/`, `\`
-  or doubled `\\`, case ignored, longest first) by `<project>`, `%USERPROFILE%` (`~` outside
-  Windows) and `<photos-N>`. Known limit: file names, other folders, search texts and profile
+  or doubled `\\`, case ignored, longest first, only as a whole path name) by `<project>`,
+  `%USERPROFILE%` (`~` outside Windows) and `<photos-N>`; a folder without a separator (a drive
+  root such as `D:\`, a relative name as listed) is not replaced, since it would match words such
+  as `Downloaded:`. Known limit: file names, other folders, search texts and profile
   names stay; the app asks the user to check the text before posting it.
 - **Free-space warning** (`disk_space.low_space`, F3; installer, app, evaluation tool): one
   `shutil.disk_usage` of the nearest existing folder per need, needs with the same usage tuple
