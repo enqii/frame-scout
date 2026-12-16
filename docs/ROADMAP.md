@@ -35,7 +35,7 @@ done are in [docs/ROADMAP-DONE.md](ROADMAP-DONE.md).
 - [x] Log which search texts the search model cuts off (F63; kind `code`) (done 2026-12-16 in PR #178)
 
 ### P64 – Undo the last mark (added 2026-12-14)
-- [ ] "Undo last mark" in the results toolbar (F65; kind `code`)
+- [x] "Undo last mark" in the results toolbar (F65; kind `code`) (done 2026-12-16 in PR #179)
 
 ### P65 – Bug reports (added 2026-12-14)
 - [ ] Keep the log of the previous run and copy a diagnostic summary with personal paths
