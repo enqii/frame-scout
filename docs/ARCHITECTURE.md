@@ -318,8 +318,11 @@ engine never writes it and the cleanup never deletes it (`NEVER_DELETED`). Write
 `marks.json.broken-<date>` and restores the backup, only on the user's click. Marks of unbound
 photos are removed only by the cleanup category the user ticks. "Undo last mark" (F65) keeps
 the last ten mark changes of a browser session in `st.session_state` only (nothing on disk, lost
-on a reload) and writes the previous state back with `save_mark(..., expected=...)`, which
-changes the mark under the lock only if it is still the state this session set.
+on a reload) and writes the previous state back with `save_marks(..., expected=...)`, which
+changes the mark under the lock only if it is still the state this session set; if not, every
+older change of that photo leaves the list too. The changes of a profile deleted or renamed in
+this session are dropped; a profile deleted and created again under the same name in another
+tab is not noticed (known limit: the undo then writes the old mark into the new profile).
 `require_profile` refuses a mark or copy-folder save for a name that is no longer in
 `profiles.json` (A33); rename and deletion of a profile move or delete its marks and copy folder
 under the same locks after `profiles.json` was saved (A22). Copying (`copy_photos`) is flat,
