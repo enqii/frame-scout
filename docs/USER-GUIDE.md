@@ -160,6 +160,12 @@ search texts and reference images. Write all texts in English (see
 [Search terms in English](#search-terms-in-english)). On the first start the list holds a
 few example profiles that you can edit or delete.
 
+Keep each search text short: the search model reads only its first words (CLIP 77 tokens,
+SigLIP 64; a token is a word or a part of one, about 50 to 60 words of plain English) and
+leaves out the rest. The features are part of the generated texts, so a long features field
+counts too. The search names every text that is cut off, with the last words still read, in
+the log and with the note of the finished search.
+
 - Uploaded reference images are copied to `references/<profile name>/` (e.g.
   `references/red-car/`). Renaming a profile moves its images to the new folder.
 - Removing reference images or deleting a profile does not delete the files;

@@ -115,6 +115,11 @@ comparable. Per profile, four generic English templates are derived from name an
 two more from `features`, and user `prompts` are appended. Search terms are **English only**
 (E3, user decision): hint text only; no language check, warning or translation without a new
 user decision (a multilingual model is E21, a hold point).
+The tokenizer reads at most `context_length` tokens of a text (CLIP 77, SigLIP 64) and cuts
+the rest silently; before the texts are embedded, the engine counts each text's tokens
+(`token_counter`: OpenCLIP's own tokenizer or the Hugging Face one, any other kind is not
+checked) and names every cut text with the last whole words kept (`framescout_core.profiles.kept_words`)
+in the log and the final status of the search (F63).
 
 ### Photo folders and formats
 
