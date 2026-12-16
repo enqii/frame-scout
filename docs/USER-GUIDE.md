@@ -433,11 +433,12 @@ without red and green). "Hide no match" hides the rejected ones within the page 
 are looking at only, so the pages keep their photos and ranks; a caption tells how many
 are hidden, and a page where every photo was rejected says so (see the next page).
 
-**Undo last mark** takes back your latest change of a mark in the list shown, on a card or in
-the review dialog, also for a photo that "Hide no match" has just hidden; click it again for
-the change before, up to ten. It knows only the changes made in this browser tab since it was
-opened or reloaded. If the mark was changed since in another tab, it stays as it is and a
-message says so.
+**Undo last mark** takes back your latest change of a mark of the profile shown, on a card or
+in the review dialog, also for a photo that "Hide no match" has just hidden or that a newer
+search no longer lists; click it again for the change before, up to ten. It knows only the
+changes made in this browser tab since it was opened or reloaded, and forgets those of a
+profile you delete or rename. If the mark was changed since in another tab, it stays as it is
+and a message says so.
 
 Below the photos a caption per profile shows your progress, e.g. "100 photos: 30 match,
 30 no match, 40 undecided. The first undecided photo is #61 on page 2." (or "Every photo
