@@ -325,20 +325,22 @@ def redact(text, replacements):
 
     Longer folders first, so that a photo folder in the home folder gets its own placeholder.
     Each folder also as written with / or \\ and with doubled backslashes (a path in a Python
-    repr), case ignored, as Windows ignores it; a folder of one character ("/") is left out,
-    and a folder followed by a letter or digit (also after . or -) is another folder. File names, other folders and
+    repr), case ignored, as Windows ignores it. A folder without a separator once trailing
+    separators are stripped (a drive root "D:\\", a relative "photos", "/") is left out, since it
+    would also match words such as "Downloaded:"; a match preceded by a letter, digit, . or - or
+    followed by one (also after . or -) is part of another name. File names, other folders and
     search texts stay as they are: the user checks the text before posting it.
     """
     forms = []
     for folder, placeholder in replacements:
         folder = str(folder).rstrip('/\\')
-        if len(folder) < 2:
+        if '/' not in folder and '\\' not in folder:
             continue
         backslashed = folder.replace('/', '\\')
         forms += [(form, placeholder) for form in
                   {folder, folder.replace('\\', '/'), backslashed, backslashed.replace('\\', '\\\\')}]
     for form, placeholder in sorted(forms, key=lambda item: -len(item[0])):
-        text = re.sub(re.escape(form) + r'(?!\w|[.-]\w)', lambda _: placeholder, text, flags=re.IGNORECASE)
+        text = re.sub(r'(?<![\w.-])' + re.escape(form) + r'(?!\w|[.-]\w)', lambda _: placeholder, text, flags=re.IGNORECASE)
     return text
 
 

@@ -434,6 +434,12 @@ def test_redact_replaces_the_longest_folder_first_in_every_spelling():
                         r'C:\Users\Annabel\y.jpg, C:\Users\Anna.old, in %USERPROFILE%.')
 
 
+def test_redact_leaves_words_alone_for_a_drive_root_or_relative_folder():
+    text = r'Downloaded: yes, CUDA: no, photos counted: 3, D:\Event\a.jpg, X:\photos\b.jpg, photos\c.jpg'
+    redacted = install_check.redact(text, [('D:\\', '<photos-1>'), ('E:/', '<photos-2>'), ('photos', '<photos-3>')])
+    assert redacted == text
+
+
 def test_diagnostic_summary_has_no_personal_folder_and_the_end_of_each_log(tmp_path, monkeypatch):
     monkeypatch.setattr(install_check, 'downloaded_models', lambda base, environ: set())
     home = tmp_path / 'home'
