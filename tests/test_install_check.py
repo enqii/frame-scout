@@ -419,3 +419,41 @@ def test_check_bat_runs_the_check_script_without_writing_compiled_files():
     # a check that could not run (any exit code but 0 and PROBLEMS_FOUND) falls back to the
     # private Python and then names the installer
     assert text.count('"%errorlevel%"=="2"') == 2 and 'goto failed' in text and ':failed' in text
+
+
+# --- the diagnostic summary for a bug report ---------------------------------------------
+
+def test_redact_replaces_the_longest_folder_first_in_every_spelling():
+    home, project, photos = r'C:\Users\Anna', r'C:\Users\Anna\FrameScout', r'C:\Users\Anna\Pictures\Event'
+    text = (r'Loading C:\Users\Anna\FrameScout\.cache, photo C:\Users\Anna\Pictures\Event\a.jpg, '
+            "repr 'c:\\\\users\\\\anna\\\\pictures\\\\event\\\\b.jpg', C:/Users/Anna/Downloads/x.jpg, "
+            r'C:\Users\Annabel\y.jpg, C:\Users\Anna.old, in C:\Users\Anna.')
+    redacted = install_check.redact(text, [(project, '<project>'), (home, '%USERPROFILE%'), (photos, '<photos-1>')])
+    assert redacted == ('Loading <project>\\.cache, photo <photos-1>\\a.jpg, '
+                        "repr '<photos-1>\\\\b.jpg', %USERPROFILE%/Downloads/x.jpg, "
+                        r'C:\Users\Annabel\y.jpg, C:\Users\Anna.old, in %USERPROFILE%.')
+
+
+def test_diagnostic_summary_has_no_personal_folder_and_the_end_of_each_log(tmp_path, monkeypatch):
+    monkeypatch.setattr(install_check, 'downloaded_models', lambda base, environ: set())
+    home = tmp_path / 'home'
+    base = home / 'FrameScout'
+    photos = home / 'Pictures'
+    base.mkdir(parents=True)
+    make_venv(base, make_python(base / '.python'))
+    site = venv_site_packages(base)
+    site.mkdir(parents=True)
+    dist(site, 'torch', '2.14.1+cpu')
+    dist(site, 'torchvision', '0.29.1+cpu')
+    (base / 'framescout-version-9.9.0.txt').write_text('', encoding='utf-8')
+    log = '\n'.join(f'line {n}: {photos / f"{n}.jpg"}' for n in range(80))
+    settings = {'model': DEFAULT_MODEL, 'device': 'auto', 'person_detection': True}
+    text = install_check.diagnostic_summary(base, {}, settings, [str(photos)], 1234,
+                                            [('run.log', log), ('run.previous.log', f'error in {base}')],
+                                            run=fake_run(probe(False, None, torch='2.14.1+cpu')), home=home)
+    assert str(tmp_path) not in text
+    for expected in ('framescout-version-9.9.0.txt', 'torch 2.14.1+cpu', 'torchvision 0.29.1+cpu',
+                     MODELS[DEFAULT_MODEL].label, '1234', 'PyTorch 2.14.1+cpu (CPU build) works',
+                     'error in <project>'):
+        assert expected in text
+    assert 'line 29:' not in text and 'line 30:' in text and 'line 79: <photos-1>' in text
