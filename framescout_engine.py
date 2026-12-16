@@ -33,7 +33,7 @@ from framescout_core.photos import (RawFallback, distinct_folders, folder_labels
                                     supported_extensions)
 from framescout_core.pipeline import Lazy, draft_size, group_batches, prefetch, progress_due, progress_line, store_group
 from framescout_core.priority import lower_priority, torch_threads
-from framescout_core.profiles import load_profiles, query_labels
+from framescout_core.profiles import cut_off_warning, kept_words, load_profiles, query_labels
 from framescout_core.quick import (QUICK_DIR, QUICK_GALLERY, like_crop, like_labels_fit, like_profile, quick_note,
                                    quick_photos, quick_profile)
 from framescout_core.results import (QUERY_NOTE, RESULTS_FILE, closest_query, publish_export, query_caption,
@@ -119,6 +119,24 @@ def crops_for(image, detector, options, lock, threads=None):
             continue
         crops.append((f'Person {i}', image.crop((x1, y1, x2, y2))))
     return crops
+
+
+def token_counter(tokenizer):
+    """Return (count, limit) for kept_words with an OpenCLIP tokenizer, or None for one of another kind.
+
+    OpenCLIP's own CLIP tokenizer puts a start and an end token around the text; the Hugging
+    Face tokenizer of other models (SigLIP) counts its special tokens itself. Both read at most
+    context_length tokens and drop the rest without a word.
+    """
+    limit = getattr(tokenizer, 'context_length', None)
+    if not limit:
+        return None
+    if hasattr(tokenizer, 'sot_token_id') and hasattr(tokenizer, 'encode'):
+        return (lambda text: len(tokenizer.encode(text)) + 2), limit
+    inner, clean = getattr(tokenizer, 'tokenizer', None), getattr(tokenizer, 'clean_fn', None)
+    if inner is not None and clean is not None:
+        return (lambda text: len(inner(clean(text), truncation=False).input_ids)), limit
+    return None
 
 
 def pack(features):
@@ -469,6 +487,15 @@ def search(args, parser, roots, dropped, output, status, warnings):
             def embed_images(images):
                 return embed_pixels(torch.stack([preprocess(im) for im in images]))
 
+            # a text longer than the model reads is cut off silently: the log and the final status name it
+            counter = token_counter(tokenizer)
+            for p in profiles:
+                cuts = [(text, kept) for text in p['prompts']
+                        if counter and (kept := kept_words(text, *counter)) is not None]
+                if cuts:
+                    warning = cut_off_warning(p['name'], cuts)
+                    print(warning, flush=True)
+                    warnings.append(warning)
             profile_vectors = {}
             with torch.inference_mode():
                 for p in profiles:

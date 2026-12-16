@@ -45,6 +45,44 @@ def generic_prompts(name, context='', features=''):
     return prompts
 
 
+def kept_words(text, count, limit):
+    """Return the words of text that the search model reads if it cuts text off, else None.
+
+    count(text): the tokens the model's tokenizer makes of text, its start and end tokens
+    included; limit: the most tokens the model reads (it silently drops the rest). The
+    result is the longest start of text, in whole words joined by single spaces, that fits:
+    a word cut in its middle counts as left out.
+    """
+    if count(text) <= limit:
+        return None
+    kept = []
+    for word in text.split():
+        if count(' '.join(kept + [word])) > limit:
+            break
+        kept.append(word)
+    return ' '.join(kept)
+
+
+def cut_off_warning(name, cuts, shown_words=6):
+    """Return the warning for profile name whose search texts the search model cuts off.
+
+    cuts: (text, kept) pairs, kept from kept_words. Each text is named by its first words
+    and the last words the model still reads, so that a long text can be found and shortened.
+    """
+    def start(text):
+        words = text.split()
+        return ' '.join(words[:shown_words]) + (' …' if len(words) > shown_words else '')
+
+    def end(kept):
+        words = kept.split()
+        return ('… ' if len(words) > shown_words else '') + ' '.join(words[-shown_words:])
+
+    texts = '; '.join(f'"{start(text)}" is read only up to "{end(kept)}"' for text, kept in cuts)
+    return (f'Profile "{name}": the search model reads only the start of a long search text and leaves out the '
+            f'rest, so it searches for less than written: {texts}. Shorten the text (the features are part '
+            'of the generated texts).')
+
+
 def query_labels(profile):
     """Return the names of a profile's text queries, in the order framescout_scoring.text_queries builds them.
 

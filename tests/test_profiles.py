@@ -4,7 +4,7 @@ import json
 import numpy as np
 import pytest
 
-from framescout_core.profiles import load_profiles, query_labels
+from framescout_core.profiles import kept_words, load_profiles, query_labels
 from framescout_core.quick import like_profile, quick_profile
 from framescout_scoring import text_queries
 
@@ -160,3 +160,24 @@ def test_wrong_field_types_or_blank_entries_are_rejected(tmp_path, field, value)
 def test_a_file_without_profiles_is_rejected(tmp_path):
     with pytest.raises(ValueError):
         load_profiles(write_profiles(tmp_path, {'profiles': []}))
+
+
+def word_count(text):
+    """A stand-in tokenizer: one token per word plus a start and an end token."""
+    return len(text.split()) + 2
+
+
+def test_kept_words_is_none_for_a_text_the_model_reads_whole():
+    assert kept_words('a red car', word_count, 5) is None
+
+
+def test_kept_words_are_the_longest_start_that_fits():
+    assert kept_words('a red car  in   the rain', word_count, 5) == 'a red car'
+
+
+def test_a_word_cut_in_its_middle_is_not_kept():
+    # "spoiler" takes two tokens, and only one of them fits
+    def count(text):
+        return sum(2 if word == 'spoiler' else 1 for word in text.split()) + 2
+
+    assert kept_words('a red spoiler', count, 5) == 'a red'
