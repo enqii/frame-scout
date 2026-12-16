@@ -7,6 +7,10 @@ problem: the program files are of one FrameScout version, the Python environment
 belongs to this folder, the installed package versions are those of requirements/constraints.txt, PyTorch imports (and finds the GPU for a CUDA build), .cache and
 results can be written, which model files are downloaded, and the free disk space.
 
+The diagnostic summary for a bug report adds the versions, the settings, the photo count and
+the end of the run logs to these checks, with the home folder, the photo folders and the
+FrameScout folder replaced by placeholders.
+
 Read-only: nothing is written, downloaded or repaired. The only file operation is a temporary
 file that is created and deleted again to see whether a folder can be written (Windows
 reports a folder's permissions unreliably otherwise). PyTorch is imported in a subprocess of
@@ -14,6 +18,7 @@ the environment's Python, since its import takes seconds and can crash on a brok
 """
 import json
 import os
+import platform
 import re
 import shutil
 import subprocess
@@ -29,6 +34,7 @@ from .disk_space import SPACE_RESERVE, _existing_folder, downloaded_models
 from .models import MODELS
 from .paths import CONSTRAINTS_FILE, REQUIREMENTS_FILE, WINDOWS, script
 from .portable_python import PRIVATE_PYTHON
+from .settings import AI_SETTINGS, setting_text
 from .signature import DEFAULT_YOLO_MODEL
 
 VENV_DIR = '.venv'
@@ -42,6 +48,8 @@ TORCH_PROBE = ('import json, torch; available = torch.cuda.is_available(); '
 REINSTALL = f'Close FrameScout and run {script("Install")} again.'
 # one per version in the FrameScout folder; Install- and Start-FrameScout.bat count them too
 VERSION_FILE_PATTERN = 'framescout-version-*.txt'
+# the lines of each run log the diagnostic summary ends with
+SUMMARY_LOG_LINES = 50
 _PIN = re.compile(r'\s*([A-Za-z0-9][A-Za-z0-9._-]*)\s*==\s*([^\s;#]+)')
 _REQUIREMENT_NAME = re.compile(r'\s*([A-Za-z0-9][A-Za-z0-9._-]*)')
 
@@ -310,3 +318,61 @@ def check_lines(results):
         if result.fix:
             lines.append(f'          Fix: {result.fix}')
     return lines
+
+
+def redact(text, replacements):
+    """Return text with each folder of replacements, [(folder, placeholder)], replaced by its placeholder.
+
+    Longer folders first, so that a photo folder in the home folder gets its own placeholder.
+    Each folder also as written with / or \\ and with doubled backslashes (a path in a Python
+    repr), case ignored, as Windows ignores it; a folder of one character ("/") is left out,
+    and a folder followed by a letter or digit (also after . or -) is another folder. File names, other folders and
+    search texts stay as they are: the user checks the text before posting it.
+    """
+    forms = []
+    for folder, placeholder in replacements:
+        folder = str(folder).rstrip('/\\')
+        if len(folder) < 2:
+            continue
+        backslashed = folder.replace('/', '\\')
+        forms += [(form, placeholder) for form in
+                  {folder, folder.replace('\\', '/'), backslashed, backslashed.replace('\\', '\\\\')}]
+    for form, placeholder in sorted(forms, key=lambda item: -len(item[0])):
+        text = re.sub(re.escape(form) + r'(?!\w|[.-]\w)', lambda _: placeholder, text, flags=re.IGNORECASE)
+    return text
+
+
+def diagnostic_summary(base, environ, settings, photo_folders, photo_count, logs, run=subprocess.run, home=None):
+    """Return the text of a bug report: versions, settings, the installation check and the end of each log.
+
+    settings: the app's settings; photo_folders: the listed folders as the user wrote them;
+    photo_count: the photos counted in them (None without an existing one); logs: [(file name,
+    text)] of the run logs, the last SUMMARY_LOG_LINES lines of each are shown. The home folder
+    (home, default Path.home()), the photo folders and base are replaced by %USERPROFILE% (~
+    outside Windows), <photos-1>, ... and <project> (redact). Runs check_installation, so it
+    takes as long as the PyTorch import; nothing is written or sent.
+    """
+    base = Path(base)
+    versions = installed_versions(venv_site_packages(base))
+    version_files = sorted(path.name for path in base.glob(VERSION_FILE_PATTERN))
+    lines = ['FrameScout diagnostic summary',
+             f'Version file: {", ".join(version_files) or "none"}',
+             f'System: {platform.platform()}, Python {platform.python_version()}',
+             'Packages: ' + ', '.join(f'{name} {versions.get(name, "not installed")}' for name in ('torch', 'torchvision')),
+             'Settings: ' + ', '.join(f'{name} {setting_text(name, settings[name])}' for name in AI_SETTINGS
+                                      if name in settings),
+             f'Photo folders: {len(photo_folders)}, photos counted: '
+             + ('none (no existing folder)' if photo_count is None else str(photo_count)),
+             '', 'Installation check:', *check_lines(check_installation(base, environ, run=run))]
+    for name, text in logs:
+        tail = text.splitlines()[-SUMMARY_LOG_LINES:]
+        lines += ['', f'Last {len(tail)} lines of {name}:', *tail]
+    home = Path.home() if home is None else Path(home)
+    replacements = [(base, '<project>'), (home, '%USERPROFILE%' if WINDOWS else '~')]
+    for number, folder in enumerate(photo_folders, 1):
+        replacements.append((folder, f'<photos-{number}>'))
+        try:  # the engine logs the folder resolved, e.g. with ~ expanded
+            replacements.append((Path(folder).expanduser().resolve(), f'<photos-{number}>'))
+        except (OSError, RuntimeError):
+            pass
+    return redact('\n'.join(lines), replacements)

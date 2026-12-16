@@ -8,14 +8,14 @@ import streamlit as st
 
 from framescout_core.devices import cuda_status, device_choices
 from framescout_core.disk_space import downloaded_models
-from framescout_core.install_check import check_installation
+from framescout_core.install_check import check_installation, diagnostic_summary
 from framescout_core.models import DEFAULT_MODEL, MODELS, MODEL_KEYS, model_label, model_problem
 from framescout_core.paths import script
 from framescout_core.settings import (AI_DETAIL_SETTINGS, AI_SETTINGS, DEFAULT_REFERENCE_WEIGHT, DEVICES,
                                       SETTING_RANGES, SETTING_STEPS, changed_from_defaults, default_settings,
                                       folder_lines, read_settings, reconcile_settings, save_settings, setting_text)
 
-from .common import BASE, LOW_SPACE_TTL, SETTINGS, plain
+from .common import BASE, LOG, LOW_SPACE_TTL, PREVIOUS_LOG, SETTINGS, plain
 
 
 @st.cache_data(show_spinner=False, max_entries=1, ttl=LOW_SPACE_TTL)
@@ -156,8 +156,12 @@ def sync_settings():
     return settings, seen, shown, settings_taken_over
 
 
-def show_ai_settings(settings, seen, shown, active):
-    """The AI settings of the tab "Settings"; returns model_problem of the chosen model, or None."""
+def show_ai_settings(settings, seen, shown, active, photo_count):
+    """The AI settings of the tab "Settings"; returns model_problem of the chosen model, or None.
+
+    photo_count: the photos counted in the listed folders (None without an existing one), for
+    the diagnostic summary.
+    """
     st.subheader('AI processing')
     # imports torch: here rather than at the top, so the profile tab is drawn first
     try:
@@ -289,4 +293,25 @@ def show_ai_settings(settings, seen, shown, active):
                 st.success(text)
             else:
                 st.info(text)
+        # everything a bug report needs in one text to copy, shown only: nothing is sent
+        if st.button('Copy diagnostic summary',
+                     help='Collects the versions, the settings, the photo count, this check and the end of the run '
+                          'logs, with your home folder, the photo folders and the FrameScout folder replaced by '
+                          'placeholders. Nothing is sent anywhere.'):
+            logs = []
+            for log in (LOG, PREVIOUS_LOG):
+                try:
+                    logs.append((log.name, log.read_text(encoding='utf-8', errors='replace')))
+                except FileNotFoundError:
+                    pass
+                except OSError as exc:
+                    logs.append((log.name, f'(cannot be read: {exc})'))
+            with st.spinner('Collecting the diagnostic summary ...'):
+                st.session_state['diagnostic_summary'] = diagnostic_summary(
+                    BASE, dict(os.environ), settings, settings['photo_folders'], photo_count, logs)
+        if 'diagnostic_summary' in st.session_state:
+            st.caption('Copy it with the icon at the top right of the box. Check the text before you post it: '
+                       'file names, folder names that are not one of the photo folders, search texts and profile '
+                       'names are not removed.')
+            st.code(st.session_state['diagnostic_summary'], language='text')
     return model_missing

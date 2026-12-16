@@ -149,7 +149,7 @@ with state_area:
     show_state_line(active, photo_count)
 
 with settings_tab:
-    model_missing = show_ai_settings(settings, seen, shown, active)
+    model_missing = show_ai_settings(settings, seen, shown, active, photo_count)
     # storage maintenance is rarely used and neither search nor results; disabled during a run
     st.divider()
     st.subheader('Storage')
