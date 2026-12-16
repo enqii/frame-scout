@@ -63,23 +63,42 @@ def kept_words(text, count, limit):
     return ' '.join(kept)
 
 
-def cut_off_warning(name, cuts, shown_words=6):
-    """Return the warning for profile name whose search texts the search model cuts off.
+def cut_off_warning(profile, cuts, quick=False, shown_words=6):
+    """Return the warning for a profile whose search texts the search model cuts off.
 
-    cuts: (text, kept) pairs, kept from kept_words. Each text is named by its first words
-    and the last words the model still reads, so that a long text can be found and shortened.
+    profile: a profile of load_profiles (or quick_profile); cuts: (index, kept) pairs, index
+    into profile['prompts'] and kept from kept_words. Each text is named by its source
+    (generated, features or custom text, numbered, since texts may share their first words)
+    and its first words, with the last words the model still reads, so that it can be found
+    and shortened. A quick search's texts are all generated from the one text the user
+    typed, so its warning names only that text, with the shortest part the model reads.
     """
-    def start(text):
-        words = text.split()
-        return ' '.join(words[:shown_words]) + (' …' if len(words) > shown_words else '')
+    def start(text, shown_chars=60):  # also short for a text without spaces
+        shown = ' '.join(text.split()[:shown_words])[:shown_chars]
+        return shown + (' …' if len(shown) < len(' '.join(text.split())) else '')
 
-    def end(kept):
+    def read(kept):
         words = kept.split()
-        return ('… ' if len(words) > shown_words else '') + ' '.join(words[-shown_words:])
+        if not words:
+            return 'is cut off within its first word'
+        return 'is read only up to "' + ('… ' if len(words) > shown_words else '') + ' '.join(words[-shown_words:]) + '"'
 
-    texts = '; '.join(f'"{start(text)}" is read only up to "{end(kept)}"' for text, kept in cuts)
-    return (f'Profile "{name}": the search model reads only the start of a long search text and leaves out the '
-            f'rest, so it searches for less than written: {texts}. Shorten the text (the features are part '
+    if quick:
+        kept = min((kept for _, kept in cuts), key=len)
+        return (f'The quick search text is too long for the search model: it {read(kept)} and the rest is left out, '
+                'so it searches for less than written. Shorten the text.')
+    prompts, generated = profile['prompts'], profile['generated']
+
+    def source(index):
+        if index >= generated:
+            return f'custom text {index - generated + 1}'
+        if index >= 4:  # the two texts with the features follow the four of name and context
+            return f'features text {index - 3}'
+        return f'generated text {index + 1}'
+
+    texts = '; '.join(f'{source(i)} "{start(prompts[i])}" {read(kept)}' for i, kept in cuts)
+    return (f'Profile "{profile["name"]}": the search model reads only the start of a long search text and leaves '
+            f'out the rest, so it searches for less than written: {texts}. Shorten the text (the features are part '
             'of the generated texts).')
 
 

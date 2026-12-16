@@ -490,10 +490,10 @@ def search(args, parser, roots, dropped, output, status, warnings):
             # a text longer than the model reads is cut off silently: the log and the final status name it
             counter = token_counter(tokenizer)
             for p in profiles:
-                cuts = [(text, kept) for text in p['prompts']
+                cuts = [(i, kept) for i, text in enumerate(p['prompts'])
                         if counter and (kept := kept_words(text, *counter)) is not None]
                 if cuts:
-                    warning = cut_off_warning(p['name'], cuts)
+                    warning = cut_off_warning(p, cuts, quick=quick)
                     print(warning, flush=True)
                     warnings.append(warning)
             profile_vectors = {}
