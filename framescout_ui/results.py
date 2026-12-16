@@ -295,11 +295,13 @@ def show_profile_results(results, name, photo_folders, model, find_disabled, too
         hide = st.checkbox('Hide no match', key='hide_rejected', persist_state='page',
                            help='Hides the photos marked as no match on the page shown; every page keeps its '
                                 'photos, so the ranks of a page stay the same.')
-        st.button('Undo last mark', key='undo_mark', on_click=undo_mark, args=(name,),
-                  disabled=not can_mark or last_mark(name) is None,
-                  help=f'Takes back your latest change of a mark in this list, also one hidden by "Hide no match"; '
-                       f'again for the one before, up to {MARK_UNDO_LIMIT}. Only the changes made in this browser '
-                       'tab since it was opened or reloaded. A mark changed since in another tab stays as it is.')
+        last = last_mark(name)
+        st.button('Undo last mark', key='undo_mark', on_click=undo_mark, args=(name, last and last[0]),
+                  disabled=not can_mark or last is None,
+                  help=f'Takes back your latest change of a mark of this profile, also of a photo hidden by "Hide no '
+                       f'match" or no longer in this list; again for the one before, up to {MARK_UNDO_LIMIT}. Only '
+                       'the changes made in this browser tab since it was opened or reloaded. A mark changed since '
+                       'in another tab stays as it is.')
         # the whole ranked list is paginated and the rejects are hidden within the page shown
         # filtering first would pull the photos of the following pages up into this one
         page = 1
