@@ -135,25 +135,31 @@ def read_marks(path, attempts=5, retry_delay=0.05):
     return _read_marks_document(path, attempts, retry_delay)['profiles']
 
 
-def save_marks(path, profile, changes, attempts=5, retry_delay=0.05, lock_timeout=MARKS_LOCK_TIMEOUT,
-               profiles_file=None):
-    """Apply changes ({photo path: state of MARK_STATES}) to the marks of profile; return its marks now.
+def save_marks(path, profile, changes, expected=None, attempts=5, retry_delay=0.05,
+               lock_timeout=MARKS_LOCK_TIMEOUT, profiles_file=None):
+    """Apply changes ({photo path: state of MARK_STATES}) to the marks of profile.
 
+    Returns {photo path: its state before} for every photo of changes (MARK_OPEN: no mark).
     MARK_OPEN removes a mark, and a profile without marks is removed from the file. The
     changes are merged into the file as it is now (another tab or session may have marked
     other photos), under a lock like save_settings; the file is replaced atomically and its
-    folder is created if needed. Nothing is written if nothing changes. With profiles_file,
-    profile must be a profile of that file at the time of the write (require_profile,
-    checked under the lock), else UnknownProfileError is raised and nothing is written.
-    Raises ValueError for an unknown state and for an unreadable file (never replaced),
-    OSError if the lock is not free within lock_timeout seconds or writing keeps failing.
+    folder is created if needed. Nothing is written if nothing changes. With expected
+    ({photo path: state}), a photo named there is changed only if its state is still that
+    state at the time of the write: the undo of a mark must not overwrite a newer mark of
+    another tab or session; the caller compares the returned state with it. With
+    profiles_file, profile must be a profile of that file at the time of the write
+    (require_profile, checked under the lock), else UnknownProfileError is raised and
+    nothing is written. Raises ValueError for an unknown state and for an unreadable file
+    (never replaced), OSError if the lock is not free within lock_timeout seconds or
+    writing keeps failing.
     """
     for photo, state in changes.items():
         if not isinstance(photo, str) or state not in MARK_STATES:
             raise ValueError(f'{photo!r}: {state!r} is not a mark')
+    expected = expected or {}
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)  # for the lock file
-    result = {}
+    before = {}
 
     def update(document):
         if profiles_file is not None:
@@ -161,11 +167,13 @@ def save_marks(path, profile, changes, attempts=5, retry_delay=0.05, lock_timeou
         profiles = document['profiles']
         marks = dict(profiles.get(profile, {}))
         for photo, state in changes.items():
+            before[photo] = marks.get(photo, MARK_OPEN)
+            if photo in expected and before[photo] != expected[photo]:
+                continue
             if state == MARK_OPEN:
                 marks.pop(photo, None)
             else:
                 marks[photo] = state
-        result.update(marks)
         if marks == profiles.get(profile, {}):
             return None
         if marks:
@@ -175,44 +183,7 @@ def save_marks(path, profile, changes, attempts=5, retry_delay=0.05, lock_timeou
         return document
 
     _update_marks(path, update, attempts, retry_delay, lock_timeout)
-    return result
-
-
-def save_mark(path, profile, photo, state, expected=None, attempts=5, retry_delay=0.05,
-              lock_timeout=MARKS_LOCK_TIMEOUT, profiles_file=None):
-    """Set the mark of photo of profile to state; return the state it had before (MARK_OPEN: none).
-
-    With expected, the mark is changed only if its state is expected at the time of the
-    write: the undo of a mark, which must not overwrite a newer mark of another tab or
-    session; the caller compares the returned state with expected. Like save_marks
-    otherwise (lock, backup, profiles_file, errors).
-    """
-    if not isinstance(photo, str) or state not in MARK_STATES:
-        raise ValueError(f'{photo!r}: {state!r} is not a mark')
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)  # for the lock file
-    before = []
-
-    def update(document):
-        if profiles_file is not None:
-            require_profile(profiles_file, profile)
-        profiles = document['profiles']
-        marks = dict(profiles.get(profile, {}))
-        before.append(marks.get(photo, MARK_OPEN))
-        if before[0] == state or (expected is not None and before[0] != expected):
-            return None
-        if state == MARK_OPEN:
-            del marks[photo]
-        else:
-            marks[photo] = state
-        if marks:
-            profiles[profile] = marks
-        else:
-            profiles.pop(profile, None)
-        return document
-
-    _update_marks(path, update, attempts, retry_delay, lock_timeout)
-    return before[0]
+    return before
 
 
 def rename_marks(path, old, new, attempts=5, retry_delay=0.05, lock_timeout=MARKS_LOCK_TIMEOUT):

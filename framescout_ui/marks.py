@@ -6,7 +6,7 @@ import streamlit as st
 
 from framescout_core.cleanup import count_text
 from framescout_core.marks import (MARKS_BACKUP, MARKS_FILE, MARK_MATCH, MARK_NO_MATCH, MARK_OPEN, marks_restore_offer,
-                                   read_marks, restore_marks, save_mark)
+                                   read_marks, restore_marks, save_marks)
 
 from .common import MARKS, PROFILES, version_key
 
@@ -16,9 +16,12 @@ from .common import MARKS, PROFILES, version_key
 MARK_LABELS = {MARK_MATCH: 'Match', MARK_NO_MATCH: 'No'}
 MARK_BY_LABEL = {label: state for state, label in MARK_LABELS.items()}
 # the session state key of the mark changes "Undo last mark" can take back: a list of
-# (profile, photo, state before, state after), the latest last, at most MARK_UNDO_LIMIT;
-# kept only in the browser session, so a reload drops it and nothing new is written to disk
+# (change id, profile, photo, state before, state after), the latest last, at most
+# MARK_UNDO_LIMIT; kept only in the browser session, so a reload drops it and nothing new
+# is written to disk. The ids count up in MARK_UNDO_COUNT and are never reused, so a
+# button press drawn for one change never takes back another
 MARK_UNDO = 'mark_undo'
+MARK_UNDO_COUNT = 'mark_undo_count'
 MARK_UNDO_LIMIT = 10
 STATE_NAMES = {MARK_OPEN: 'undecided', MARK_MATCH: 'match', MARK_NO_MATCH: 'no match'}
 
@@ -78,12 +81,13 @@ def save_photo_mark(profile, photo, state):
     """Save state as the mark of photo of profile and remember the change for "Undo last mark".
 
     Only for a profile that still exists: a gallery may have been drawn before it was
-    deleted or renamed in another tab. Raises like save_mark.
+    deleted or renamed in another tab. Raises like save_marks.
     """
-    before = save_mark(MARKS, profile, photo, state, profiles_file=PROFILES)
+    before = save_marks(MARKS, profile, {photo: state}, profiles_file=PROFILES)[photo]
     if before != state:
+        change_id = st.session_state[MARK_UNDO_COUNT] = st.session_state.get(MARK_UNDO_COUNT, 0) + 1
         history = st.session_state.setdefault(MARK_UNDO, [])
-        history.append((profile, photo, before, state))
+        history.append((change_id, profile, photo, before, state))
         del history[:-MARK_UNDO_LIMIT]
 
 
@@ -102,28 +106,41 @@ def set_mark(profile, photo, key):
 
 def last_mark(profile):
     """Return the latest mark change of profile "Undo last mark" can take back, or None."""
-    return next((change for change in reversed(st.session_state.get(MARK_UNDO, [])) if change[0] == profile), None)
+    return next((change for change in reversed(st.session_state.get(MARK_UNDO, [])) if change[1] == profile), None)
 
 
-def undo_mark(profile):
-    """Take back the latest mark change of profile in this session (on_click of "Undo last mark").
+def forget_mark_changes(profile):
+    """Drop the mark changes of profile from "Undo last mark" (its profile was deleted or renamed).
 
-    The previous state is written back only if the mark is still the one this session set:
-    a mark changed since in another tab or session stays, with a notice. Either way the
-    change leaves the list; after an error it stays, so the user can try again.
+    A later profile of the same name must not get a mark of the old one back.
+    """
+    if MARK_UNDO in st.session_state:
+        st.session_state[MARK_UNDO] = [change for change in st.session_state[MARK_UNDO] if change[1] != profile]
+
+
+def undo_mark(profile, change_id):
+    """Take back the mark change change_id of profile (on_click of "Undo last mark").
+
+    Only if it is still the latest change of profile: a second press that arrives before
+    the button is drawn again does nothing. The previous state is written back only if the
+    mark is still the one this session set; a mark changed since in another tab or session
+    stays, with a notice, and every older change of that photo leaves the list as well, since
+    taking it back would overwrite that newer mark. After an error the change stays in the
+    list, so the user can try again.
     """
     change = last_mark(profile)
-    if change is None:
+    if change is None or change[0] != change_id:
         return
-    _, photo, before, after = change
+    _, _, photo, before, after = change
     name = Path(photo).name
     try:
-        now = save_mark(MARKS, profile, photo, before, expected=after, profiles_file=PROFILES)
+        now = save_marks(MARKS, profile, {photo: before}, expected={photo: after}, profiles_file=PROFILES)[photo]
     except (OSError, ValueError) as exc:
         st.session_state.marks_notice = ('warning', f'The mark of {name} was not undone: {exc}')
         return
-    history = st.session_state[MARK_UNDO]
-    del history[len(history) - 1 - history[::-1].index(change)]
+    st.session_state[MARK_UNDO] = [
+        entry for entry in st.session_state[MARK_UNDO]
+        if entry[0] != change_id and (now == after or entry[1:3] != (profile, photo))]
     if now == after:
         st.session_state.marks_notice = ('success', f'Undone: {name} is {STATE_NAMES[before]} again.')
     else:

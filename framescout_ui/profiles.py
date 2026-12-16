@@ -11,7 +11,7 @@ from framescout_core.references import (finish_reference_move, reference_folder,
                                         undo_reference_move, update_backup_references, write_new_file)
 
 from .common import BASE, MARKS, PROFILES, REFS, RESULTS, SETTINGS, plain, supported, upload_types, version_key
-from .marks import load_marks
+from .marks import forget_mark_changes, load_marks
 from .copy_export import cached_copy_folders
 
 
@@ -128,6 +128,7 @@ def change_name_data(marks_action, folder_action):
 
 def carry_over(old, new):
     """Give the marks and the saved target folder of the renamed profile old to its new name."""
+    forget_mark_changes(old)
     _, problems = change_name_data(lambda: rename_marks(MARKS, old, new),
                                    lambda: rename_copy_folder(SETTINGS, old, new))
     if problems:
@@ -191,6 +192,7 @@ def forget_profile(name, named):
     and a part that cannot be removed are named in the notice at the top of the tab.
     """
     st.session_state.get('copy_folders_unsaved', {}).pop(name, None)
+    forget_mark_changes(name)
     deleted, problems = change_name_data(lambda: delete_marks(MARKS, name), lambda: forget_copy_folder(SETTINGS, name))
     if deleted is not None and deleted != (named or 0):
         add_notice(f'The profile "{name}" was deleted with {count_text(deleted, "mark", "marks")}: '

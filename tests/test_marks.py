@@ -15,7 +15,7 @@ from framescout_core.marks import (CARD_KEY_PREFIX, CARD_STYLE, MARKS_BACKUP, MA
                                    MARK_MATCH, MARK_NO_MATCH, MARK_OPEN, MARK_STATES, MARK_STYLE_STREAMLIT,
                                    ReviewProgress, delete_marks, hidden_text, hide_no_match, mark_counts_text, mark_style, marks_backup,
                                    marks_restore_offer, progress_text, read_marks, remove_marks, rename_marks,
-                                   restore_marks, review_progress, save_mark, save_marks)
+                                   restore_marks, review_progress, save_marks)
 from framescout_core.paths import CONSTRAINTS_FILE
 from framescout_core.profiles import UnknownProfileError
 from framescout_core.results import page_cards
@@ -36,8 +36,7 @@ def test_a_missing_file_has_no_marks(tmp_path):
 
 def test_marks_are_saved_per_profile_and_read_back(tmp_path):
     path = tmp_path / 'results' / MARKS_FILE  # the folder is created if needed
-    assert save_marks(path, 'Red car', {'C:/p/a.jpg': MARK_MATCH, 'C:/p/b.jpg': MARK_NO_MATCH}) == {
-        'C:/p/a.jpg': MARK_MATCH, 'C:/p/b.jpg': MARK_NO_MATCH}
+    save_marks(path, 'Red car', {'C:/p/a.jpg': MARK_MATCH, 'C:/p/b.jpg': MARK_NO_MATCH})
     save_marks(path, 'Dog', {'C:/p/a.jpg': MARK_NO_MATCH})
     assert read_marks(path) == {'Red car': {'C:/p/a.jpg': MARK_MATCH, 'C:/p/b.jpg': MARK_NO_MATCH},
                                 'Dog': {'C:/p/a.jpg': MARK_NO_MATCH}}
@@ -47,7 +46,8 @@ def test_marks_are_saved_per_profile_and_read_back(tmp_path):
 def test_open_removes_a_mark_and_an_empty_profile(tmp_path):
     path = tmp_path / MARKS_FILE
     save_marks(path, 'Red car', {'a.jpg': MARK_MATCH, 'b.jpg': MARK_MATCH})
-    assert save_marks(path, 'Red car', {'a.jpg': MARK_OPEN}) == {'b.jpg': MARK_MATCH}
+    save_marks(path, 'Red car', {'a.jpg': MARK_OPEN})
+    assert read_marks(path) == {'Red car': {'b.jpg': MARK_MATCH}}
     save_marks(path, 'Red car', {'b.jpg': MARK_OPEN})
     assert read_marks(path) == {}
     assert stored(path)['profiles'] == {}
@@ -55,7 +55,7 @@ def test_open_removes_a_mark_and_an_empty_profile(tmp_path):
 
 def test_opening_an_unmarked_photo_creates_no_file(tmp_path):
     path = tmp_path / MARKS_FILE
-    assert save_marks(path, 'Red car', {'a.jpg': MARK_OPEN}) == {}
+    save_marks(path, 'Red car', {'a.jpg': MARK_OPEN})
     assert not path.exists()
 
 
@@ -271,7 +271,7 @@ def test_marks_are_saved_only_for_a_profile_of_the_profiles_file(tmp_path):
     # not save marks under its old name: a later profile of that name would get them
     profiles = profiles_file(tmp_path / 'profiles.json', 'Red car')
     path = tmp_path / MARKS_FILE
-    assert save_marks(path, 'Red car', {'a.jpg': MARK_MATCH}, profiles_file=profiles) == {'a.jpg': MARK_MATCH}
+    save_marks(path, 'Red car', {'a.jpg': MARK_MATCH}, profiles_file=profiles)
     profiles_file(profiles, 'Dog')  # Red car deleted since
     before = path.read_bytes()
     with pytest.raises(UnknownProfileError, match='Red car'):
@@ -284,14 +284,16 @@ def test_marks_are_saved_only_for_a_profile_of_the_profiles_file(tmp_path):
     assert not (tmp_path / 'new' / MARKS_FILE).exists()
 
 
-# --- one mark with its previous state, and its undo ----------------------------------------
+# --- the previous states, and the undo of a mark -------------------------------------------
 
-def test_save_mark_returns_the_state_it_replaced(tmp_path):
+def test_save_marks_returns_the_states_it_replaced(tmp_path):
     path = tmp_path / 'results' / MARKS_FILE
-    assert save_mark(path, 'Red car', 'a.jpg', MARK_NO_MATCH) == MARK_OPEN
-    assert save_mark(path, 'Red car', 'a.jpg', MARK_MATCH) == MARK_NO_MATCH
-    assert read_marks(path) == {'Red car': {'a.jpg': MARK_MATCH}}
-    assert save_mark(path, 'Red car', 'a.jpg', MARK_OPEN) == MARK_MATCH
+    assert save_marks(path, 'Red car', {'a.jpg': MARK_NO_MATCH, 'b.jpg': MARK_MATCH}) == {
+        'a.jpg': MARK_OPEN, 'b.jpg': MARK_OPEN}
+    assert save_marks(path, 'Red car', {'a.jpg': MARK_MATCH}) == {'a.jpg': MARK_NO_MATCH}
+    assert read_marks(path) == {'Red car': {'a.jpg': MARK_MATCH, 'b.jpg': MARK_MATCH}}
+    assert save_marks(path, 'Red car', {'a.jpg': MARK_OPEN, 'b.jpg': MARK_OPEN}) == {
+        'a.jpg': MARK_MATCH, 'b.jpg': MARK_MATCH}
     assert read_marks(path) == {}
 
 
@@ -299,23 +301,15 @@ def test_an_undo_writes_back_only_a_mark_that_is_unchanged(tmp_path):
     path = tmp_path / MARKS_FILE
     save_marks(path, 'Red car', {'a.jpg': MARK_NO_MATCH, 'b.jpg': MARK_MATCH})
     # the undo of "a.jpg: open -> no match": the mark is still no match, so it goes back
-    assert save_mark(path, 'Red car', 'a.jpg', MARK_OPEN, expected=MARK_NO_MATCH) == MARK_NO_MATCH
+    assert save_marks(path, 'Red car', {'a.jpg': MARK_OPEN}, expected={'a.jpg': MARK_NO_MATCH}) == {
+        'a.jpg': MARK_NO_MATCH}
     assert read_marks(path) == {'Red car': {'b.jpg': MARK_MATCH}}
     # another tab changed b.jpg from match to no match since: the undo of "open -> match"
     # leaves the newer mark and reports it
     save_marks(path, 'Red car', {'b.jpg': MARK_NO_MATCH})
     before = path.read_bytes()
-    assert save_mark(path, 'Red car', 'b.jpg', MARK_OPEN, expected=MARK_MATCH) == MARK_NO_MATCH
-    assert path.read_bytes() == before
-
-
-def test_save_mark_only_for_a_profile_of_the_profiles_file(tmp_path):
-    profiles = profiles_file(tmp_path / 'profiles.json', 'Dog')
-    path = tmp_path / MARKS_FILE
-    save_marks(path, 'Red car', {'a.jpg': MARK_MATCH})
-    before = path.read_bytes()
-    with pytest.raises(UnknownProfileError):
-        save_mark(path, 'Red car', 'a.jpg', MARK_OPEN, expected=MARK_MATCH, profiles_file=profiles)
+    assert save_marks(path, 'Red car', {'b.jpg': MARK_OPEN}, expected={'b.jpg': MARK_MATCH}) == {
+        'b.jpg': MARK_NO_MATCH}
     assert path.read_bytes() == before
 
 
