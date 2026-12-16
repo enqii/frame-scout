@@ -178,6 +178,43 @@ def save_marks(path, profile, changes, attempts=5, retry_delay=0.05, lock_timeou
     return result
 
 
+def save_mark(path, profile, photo, state, expected=None, attempts=5, retry_delay=0.05,
+              lock_timeout=MARKS_LOCK_TIMEOUT, profiles_file=None):
+    """Set the mark of photo of profile to state; return the state it had before (MARK_OPEN: none).
+
+    With expected, the mark is changed only if its state is expected at the time of the
+    write: the undo of a mark, which must not overwrite a newer mark of another tab or
+    session; the caller compares the returned state with expected. Like save_marks
+    otherwise (lock, backup, profiles_file, errors).
+    """
+    if not isinstance(photo, str) or state not in MARK_STATES:
+        raise ValueError(f'{photo!r}: {state!r} is not a mark')
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)  # for the lock file
+    before = []
+
+    def update(document):
+        if profiles_file is not None:
+            require_profile(profiles_file, profile)
+        profiles = document['profiles']
+        marks = dict(profiles.get(profile, {}))
+        before.append(marks.get(photo, MARK_OPEN))
+        if before[0] == state or (expected is not None and before[0] != expected):
+            return None
+        if state == MARK_OPEN:
+            del marks[photo]
+        else:
+            marks[photo] = state
+        if marks:
+            profiles[profile] = marks
+        else:
+            profiles.pop(profile, None)
+        return document
+
+    _update_marks(path, update, attempts, retry_delay, lock_timeout)
+    return before[0]
+
+
 def rename_marks(path, old, new, attempts=5, retry_delay=0.05, lock_timeout=MARKS_LOCK_TIMEOUT):
     """Give the marks of the profile old to its new name new; return True if the file changed.
 

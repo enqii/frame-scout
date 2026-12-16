@@ -6,7 +6,7 @@ import streamlit as st
 
 from framescout_core.cleanup import count_text
 from framescout_core.marks import (MARKS_BACKUP, MARKS_FILE, MARK_MATCH, MARK_NO_MATCH, MARK_OPEN, marks_restore_offer,
-                                   read_marks, restore_marks, save_marks)
+                                   read_marks, restore_marks, save_mark)
 
 from .common import MARKS, PROFILES, version_key
 
@@ -15,6 +15,12 @@ from .common import MARKS, PROFILES, version_key
 # undecided (MARK_OPEN), and a second click on the pressed one takes the mark back
 MARK_LABELS = {MARK_MATCH: 'Match', MARK_NO_MATCH: 'No'}
 MARK_BY_LABEL = {label: state for state, label in MARK_LABELS.items()}
+# the session state key of the mark changes "Undo last mark" can take back: a list of
+# (profile, photo, state before, state after), the latest last, at most MARK_UNDO_LIMIT;
+# kept only in the browser session, so a reload drops it and nothing new is written to disk
+MARK_UNDO = 'mark_undo'
+MARK_UNDO_LIMIT = 10
+STATE_NAMES = {MARK_OPEN: 'undecided', MARK_MATCH: 'match', MARK_NO_MATCH: 'no match'}
 
 
 @st.cache_data(show_spinner=False, max_entries=2)
@@ -68,15 +74,58 @@ def restore_marks_backup():
     st.session_state.marks_notice = ('success', text)
 
 
+def save_photo_mark(profile, photo, state):
+    """Save state as the mark of photo of profile and remember the change for "Undo last mark".
+
+    Only for a profile that still exists: a gallery may have been drawn before it was
+    deleted or renamed in another tab. Raises like save_mark.
+    """
+    before = save_mark(MARKS, profile, photo, state, profiles_file=PROFILES)
+    if before != state:
+        history = st.session_state.setdefault(MARK_UNDO, [])
+        history.append((profile, photo, before, state))
+        del history[:-MARK_UNDO_LIMIT]
+
+
 def set_mark(profile, photo, key):
     """Save the mark the control key shows for photo of profile (on_change of the control)."""
     # no selection (neither button, or the pressed one clicked again) is "open"
     state = MARK_BY_LABEL.get(st.session_state.get(key), MARK_OPEN)
     try:
-        # only for a profile that still exists: this gallery may have been drawn before it
-        # was deleted or renamed in another tab; the run after this
-        # callback then shows it as no longer a search profile
-        save_marks(MARKS, profile, {photo: state}, profiles_file=PROFILES)
+        # the run after this callback shows a deleted or renamed profile as no longer a
+        # search profile
+        save_photo_mark(profile, photo, state)
     except (OSError, ValueError) as exc:
         # the next run shows the saved mark again
         st.session_state.gallery_notice = f'The mark could not be saved: {exc}'
+
+
+def last_mark(profile):
+    """Return the latest mark change of profile "Undo last mark" can take back, or None."""
+    return next((change for change in reversed(st.session_state.get(MARK_UNDO, [])) if change[0] == profile), None)
+
+
+def undo_mark(profile):
+    """Take back the latest mark change of profile in this session (on_click of "Undo last mark").
+
+    The previous state is written back only if the mark is still the one this session set:
+    a mark changed since in another tab or session stays, with a notice. Either way the
+    change leaves the list; after an error it stays, so the user can try again.
+    """
+    change = last_mark(profile)
+    if change is None:
+        return
+    _, photo, before, after = change
+    name = Path(photo).name
+    try:
+        now = save_mark(MARKS, profile, photo, before, expected=after, profiles_file=PROFILES)
+    except (OSError, ValueError) as exc:
+        st.session_state.marks_notice = ('warning', f'The mark of {name} was not undone: {exc}')
+        return
+    history = st.session_state[MARK_UNDO]
+    del history[len(history) - 1 - history[::-1].index(change)]
+    if now == after:
+        st.session_state.marks_notice = ('success', f'Undone: {name} is {STATE_NAMES[before]} again.')
+    else:
+        st.session_state.marks_notice = ('warning', f'The mark of {name} was not undone: it was changed since '
+                                                    f'(e.g. in another tab) and is {STATE_NAMES[now]} now.')

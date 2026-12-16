@@ -3,14 +3,14 @@ from pathlib import Path
 
 import streamlit as st
 
-from framescout_core.marks import MARKS_FILE, MARK_MATCH, MARK_NO_MATCH, save_marks
+from framescout_core.marks import MARKS_FILE, MARK_MATCH, MARK_NO_MATCH
 from framescout_core.results import card_text, has_closest_line, openable_photo
 from framescout_core.review import (REVIEW_PHOTO_KEY, REVIEW_PREVIEW_SIZE, REVIEW_STYLE, first_undecided,
                                     next_undecided, review_index, review_position, review_shown, review_state_text)
 from framescout_images import render_preview
 
-from .common import MARKS, PROFILES, close_popover, file_key, open_photo, plain
-from .marks import load_marks
+from .common import close_popover, file_key, open_photo, plain
+from .marks import load_marks, save_photo_mark
 
 
 def find_similar_button(card, key, disabled, close=None):
@@ -70,8 +70,8 @@ def review_step(cards, path, step):
 def review_choice(profile, cards, path, state):
     """Save state for the photo path and show the next undecided photo (on_click of "Match", "No match", "Skip").
 
-    state None is "Skip": the photo stays as it is. A mark is saved through save_marks, only
-    for a profile that still exists, as on a card (set_mark). If marks.json cannot be read
+    state None is "Skip": the photo stays as it is. A mark is saved as on a card
+    (save_photo_mark), so "Undo last mark" can take it back. If marks.json cannot be read
     (now), no mark is saved, and Skip moves to the next photo, since every photo counts as
     undecided then.
     """
@@ -85,7 +85,7 @@ def review_choice(profile, cards, path, state):
         return
     if state is not None:
         try:
-            save_marks(MARKS, profile, {path: state}, profiles_file=PROFILES)
+            save_photo_mark(profile, path, state)
         except (OSError, ValueError) as exc:
             _show(path, ('warning', f'The mark could not be saved: {exc}'))
             return
