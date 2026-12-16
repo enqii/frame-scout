@@ -174,5 +174,5 @@ Everything stays local; a model not yet in `.cache` is downloaded on its first u
 | `docs/ROADMAP.md`, `docs/BACKLOG.md`, `docs/BACKLOG-DONE.md`, `docs/ROADMAP-DONE.md` | Order of work, open items, finished items, finished roadmap packages |
 | `docs/` | User guide, this file, architecture, feature ideas (`IDEAS.md`) |
 | `CLAUDE.md`, `.claude/` | Rules for Claude Code and the `/roadmap` workflow skill |
-| `profiles.json`, `settings.json`, `photos/`, `references/`, `results/`, `run.log` | User data and output (not in the repo) |
+| `profiles.json`, `settings.json`, `photos/`, `references/`, `results/`, `run.log`, `run.previous.log` | User data and output (not in the repo) |
 | `.python/`, `.venv/`, `.cache/`, `.tmp/` | Private Python, environment, caches and model weights (not in the repo) |

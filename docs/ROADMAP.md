@@ -38,8 +38,8 @@ done are in [docs/ROADMAP-DONE.md](ROADMAP-DONE.md).
 - [x] "Undo last mark" in the results toolbar (F65; kind `code`) (done 2026-12-16 in PR #179)
 
 ### P65 – Bug reports (added 2026-12-14)
-- [ ] Keep the log of the previous run and copy a diagnostic summary with personal paths
-      removed (F66, F67; kind `code`)
+- [x] Keep the log of the previous run and copy a diagnostic summary with personal paths
+      removed (F66, F67; kind `code`) (done 2026-12-16 in PR #180)
 
 ### P66 – Disk space before copying (added 2026-12-14)
 - [ ] Warn before copying matches to a drive without enough free space (F69; kind `code`)

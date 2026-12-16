@@ -498,25 +498,6 @@ analysis from 2026-10-20 (state v1.1), extended by every pull request since. IDs
       helper in `framescout_core/results.py` (tested), user guide. Risks: counts only the top N
       (say so); a filtered grid reflows pages (A24). **Question:** placement in the results
       toolbar (UX). Size S–M. Ideas of 2026-12-07 (2) and 2026-12-14 (3).
-- [ ] `ready` **F66 – Keep the log of the previous run:** `start_run` truncates `run.log`, so a
-      quick second try erases the log of the failure. Sketch: rename `run.log` to
-      `run.previous.log` before the start (replacing the older one); the run area offers both;
-      "Clean up storage" treats it like `run.log`. If the rename fails (file held open on
-      Windows), the run starts as today with a notice. Affected: `framescout_ui/run.py`,
-      `framescout_core/cleanup.py`, `.gitignore`, ARCHITECTURE (run lock and status, user files),
-      user guide; `CLAUDE.md` names the new user file. Hold point: none. Size S. Idea of
-      2026-11-30 (6).
-- [ ] `ready` **F67 – Copy a diagnostic summary for a bug report, with personal paths removed:**
-      reporting a problem means collecting versions, device, model and the end of `run.log` by
-      hand, and `run.log` holds absolute photo paths and the user name. Sketch: "Copy diagnostic
-      summary" next to "Check installation" shows a code box with the version file,
-      Python/torch/torchvision versions, CUDA and GPU name, model, person detection, photo count
-      and the last ~50 log lines, with the home folder, photo folders and project folder replaced
-      by `%USERPROFILE%`, `<photos-1>`, `<project>`; nothing is sent anywhere. Affected:
-      `framescout_core/install_check.py` (redaction tested), the check area in `framescout_ui`,
-      user guide. Risks: redaction cannot catch every personal string (file or profile names);
-      the UI says "check the text before posting it". Hold point: none. Size S. Idea of
-      2026-11-23 (1).
 - [ ] `ready` **F68 – An install log for failed installs:** when `Install-FrameScout.bat` fails,
       the reason scrolls past in a console the user closes. Sketch: the installer writes its
       steps and the pip/download output to `install.log` (one previous run kept as

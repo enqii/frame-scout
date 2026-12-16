@@ -282,6 +282,13 @@ The tab holds the AI settings and, below them, "Storage" with [Clean up storage]
   photo folders are not reset.
 - **Check installation:** an expander below the AI settings that runs the check of
   [Checking the installation](#checking-the-installation) and shows each result.
+  **Copy diagnostic summary** in the same expander collects what a bug report needs in one
+  text: the FrameScout version, system and Python, the PyTorch versions, the AI settings, the
+  photo count, this check and the last 50 lines of the logs of the last two runs. Your home
+  folder, the photo folders and the FrameScout folder are replaced by `%USERPROFILE%`,
+  `<photos-1>`, ... and `<project>`. Copy it with the icon at the top right of the box;
+  nothing is sent anywhere. Check the text before you post it: file names, other folder
+  names, search texts and profile names are not removed.
 
 Photo folders and AI settings are saved in `settings.json` as soon as you change them and
 apply in every tab. Only values that differ from the defaults are stored; delete the file
@@ -311,6 +318,12 @@ newly analyzed photos and those already in the cache. An interrupted or failed a
 described as such, not as a search run. If no photo needed a new analysis, the progress line says
 "All photos are analyzed already", or, if some photos could not be read, "No photo newly analyzed –
 some could not be analyzed, see the log". Only one search or analysis runs at a time.
+
+The log of each run is `run.log` in the FrameScout folder ("Live log" shows its end). A new
+search, analysis or quick search first renames it to `run.previous.log`, replacing the older
+one, so the log of a failed run is kept after one more try ("Log of the run before" shows its
+end). If it cannot be renamed (e.g. the file is open in another program), the run starts
+anyway and the page says that the old log was overwritten.
 
 Before a search the "Search" tab summarizes what it will do: how many photos were found, how many
 are already analyzed with the current settings and how many remain to analyze (a JPEG or HEIC
@@ -624,7 +637,7 @@ script opened (it may keep its temporary files in `.tmp`), and any program start
   environment (`.venv`), model weights and the pip cache (`.cache`), temporary files (`.tmp`)
   and your own data: `profiles.json` (with `profiles.json.bak`), `settings.json` (with
   `settings.json.bak` after a conversion),
-  `references/`, `results/` (with `marks.json`), `run.log`, the evaluation labels under
+  `references/`, `results/` (with `marks.json`), `run.log`, `run.previous.log`, the evaluation labels under
   `.tmp/eval`, and the default photo folder `photos/`. To keep any of them, copy or move
   them to another place first.
 - **Outside the folder, kept:** your photo folders and the folders you copied matches to
