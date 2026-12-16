@@ -272,6 +272,15 @@ analysis from 2026-10-20 (state v1.1), extended by every pull request since. IDs
       the four IDs by hand (the reasons stay: "on Linux", "which needs numpy", "change the
       SHA and its version comment together", "the private Python that Install-FrameScout.bat
       downloads"). Found on 2026-11-17 in PR #154. Size XS.
+- [ ] `ready` **I61 – Use the REST API by default for PR labels and descriptions (workflow):**
+      `gh pr edit` fails with the Projects-classic GraphQL error, so every body or label update
+      costs a failed call before the fallback of I54/I55 runs. Make the `gh api` calls the
+      default in `.claude/skills/roadmap/SKILL.md` ("Tooling notes" and the `0 findings` row)
+      and in `implementer-brief.md` (PR description, `fs:ready` label), and drop the "try
+      `gh pr edit` first" wording. Write the path before `-X`
+      (`gh api repos/enqii/frame-scout/pulls/<n> -X PATCH …`): the allow rules in
+      `.claude/settings.json` match on the start of the command, so no new rule is needed.
+      Found on 2026-12-16 in the retrospective of PR #180. Size S, kind `docs`.
 
 ### Features (from [docs/IDEAS.md](IDEAS.md))
 
