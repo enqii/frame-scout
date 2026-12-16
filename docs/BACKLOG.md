@@ -498,15 +498,6 @@ analysis from 2026-10-20 (state v1.1), extended by every pull request since. IDs
       helper in `framescout_core/results.py` (tested), user guide. Risks: counts only the top N
       (say so); a filtered grid reflows pages (A24). **Question:** placement in the results
       toolbar (UX). Size S–M. Ideas of 2026-12-07 (2) and 2026-12-14 (3).
-- [ ] `ready` **F63 – Report search texts that the search model cuts off:** CLIP reads at most 77
-      tokens (SigLIP fewer) and open_clip silently cuts the rest, so a long custom text or
-      features field searches for less than written. Sketch: the engine counts the tokens with
-      the tokenizer it already loads and logs per profile which texts were cut and the last
-      words kept; the app shows the line like other engine warnings. Affected:
-      `framescout_engine.py`, user guide (writing search texts). Risks: open_clip and Hugging
-      Face tokenizers report lengths differently (one small helper per kind; a pure helper on
-      token lists is testable without torch). Hold point: none (message only). Size S. Idea of
-      2026-11-30 (2).
 - [ ] `ready` **F65 – Undo the last mark:** with "Hide photos marked as no match" on, a mis-click
       on "No" makes the photo vanish at once (A24 reflow), and finding it means paging through
       the results. Sketch: the last few mark changes of the session stay in `st.session_state`;

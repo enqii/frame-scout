@@ -32,7 +32,7 @@ done are in [docs/ROADMAP-DONE.md](ROADMAP-DONE.md).
       whole drive or the home folder (F62, F64; kind `code`) (done 2026-12-14 in PR #177)
 
 ### P63 – Cut-off search texts (added 2026-12-14)
-- [ ] Log which search texts the search model cuts off (F63; kind `code`)
+- [x] Log which search texts the search model cuts off (F63; kind `code`) (done 2026-12-16 in PR #178)
 
 ### P64 – Undo the last mark (added 2026-12-14)
 - [ ] "Undo last mark" in the results toolbar (F65; kind `code`)

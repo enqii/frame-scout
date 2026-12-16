@@ -224,3 +224,4 @@ have their own IDs in `docs/BACKLOG.md`. The roadmap lines of finished work are 
 - [x] **F57 – Second simplification round after I44** – (C), (E), (F) done 2026-12-08, [PR #166](https://github.com/enqii/frame-scout/pull/166); (A), (B) done 2026-12-08, [PR #170](https://github.com/enqii/frame-scout/pull/170); (D) done 2026-12-14, [PR #176](https://github.com/enqii/frame-scout/pull/176)
 - [x] **F62 – Leave out system, recycle bin and thumbnail cache folders in the photo scan** – done 2026-12-14, [PR #177](https://github.com/enqii/frame-scout/pull/177)
 - [x] **F64 – Ask before searching a whole drive or the user profile folder** – done 2026-12-14, [PR #177](https://github.com/enqii/frame-scout/pull/177)
+- [x] **F63 – Report search texts that the search model cuts off** – done 2026-12-16, [PR #178](https://github.com/enqii/frame-scout/pull/178)
