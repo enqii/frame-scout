@@ -363,7 +363,7 @@ until their next search; an older FrameScout version reads `context` as an unkno
 (F5 result lists: user data, no cleanup category touches it), `run.lock`, `run-status.json`,
 `*.broken-*` (damaged files set aside, deleted only by the cleanup category `broken_files`). In
 the project folder: `settings.json`, `profiles.json`, `photos/`, `references/`, `run.log`,
-`.cache/`, `.tmp/` (including `.tmp/eval/` of the evaluation tool), `.venv/`, `.python/`.
+`run.previous.log`, `.cache/`, `.tmp/` (including `.tmp/eval/` of the evaluation tool), `.venv/`, `.python/`.
 `NEVER_DELETED` lists the files of the results folder that no cleanup may remove (e.g.
 `marks.json`, its `.bak` and lock files, `profiles.json.lock`, `settings.json.bak`).
 
@@ -381,7 +381,9 @@ names no duration.
 
 "Running" is derived on every rerun and every two seconds from the lock and the status file, not
 from the session's process handle, so a reload, another tab or another session shows the run and
-can stop it. `start_run` takes the lock, truncates `run.log`, spawns the engine, writes the
+can stop it. `start_run` takes the lock, renames `run.log` to `run.previous.log` (replacing the
+older one; `keep_previous_log`, a few tries; if it fails, the run starts anyway, writes `run.log`
+anew and the app says the old log was not kept), spawns the engine, writes the
 `starting` status with the child's pid and releases the lock to the engine; a start while the
 lock is held or a `starting` status names a live engine (`engine_alive`: `psutil` command line)
 is refused. On Windows the venv's `python.exe` is a launcher:
@@ -454,6 +456,13 @@ cache rows, marks, references and galleries. All deletes are permanent. Rules to
   short name is reported as "another folder"; the model files are listed without a probe of their
   own (`downloaded_models` still leaves out a hub cache whose drive does not answer, which then reads
   "not downloaded yet").
+- **Diagnostic summary** (`install_check.diagnostic_summary`, app only): the check plus version
+  file, system, torch/torchvision, AI settings, photo count and the last 50 lines of `run.log` and
+  `run.previous.log`, shown in a code box to copy; nothing is sent. `redact` replaces the
+  FrameScout folder, the home folder and each photo folder (as listed and resolved; with `/`, `\`
+  or doubled `\\`, case ignored, longest first) by `<project>`, `%USERPROFILE%` (`~` outside
+  Windows) and `<photos-N>`. Known limit: file names, other folders, search texts and profile
+  names stay; the app asks the user to check the text before posting it.
 - **Free-space warning** (`disk_space.low_space`, F3; installer, app, evaluation tool): one
   `shutil.disk_usage` of the nearest existing folder per need, needs with the same usage tuple
   (total, used, free) add up as one drive (I44). No probe: a results folder on a drive that does
