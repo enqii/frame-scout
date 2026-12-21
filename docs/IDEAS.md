@@ -425,3 +425,164 @@ Disposition: parked: size L, direct use of OpenCV and a new crop kind in the cac
   "photo" wording across UI and docs.
 - **Hold point:** yes – direct use of a dependency, cache format (new crop kind), product
   decision on scope.
+
+## 2026-12-21
+
+Checked against `docs/ROADMAP.md`, `docs/BACKLOG.md`, `docs/BACKLOG-DONE.md` and the earlier
+ideas (keywords: neighbor, before and after, as reference, tile, zoom, small, revision,
+weights_repo, suggest, vocabulary, flat, structure, cache location, cache folder, offline,
+wheelhouse, pip download). Closest existing items are named where they touch an idea.
+
+### 1. Show the photos taken just before and after a result
+- **Problem:** a motif rarely appears in one photo only: the shots around a match (same
+  folder, minutes apart) often show it too, from another angle or partly hidden, and rank
+  far lower. Today the user has to open the folder in Explorer and look through it by hand.
+- **Solution sketch:** "Photos around this one" in the "More" menu of a result card opens a
+  dialog with the N (e.g. 6) photos before and after it in the same folder, ordered by file
+  name (camera numbering) or by modification time, each with its score for the current
+  profile if it was ranked, and the usual Match / No match buttons. Only photos already in
+  the scan; thumbnails from the cache where they exist, otherwise the "not analyzed" card.
+- **Affected:** `framescout_ui` (results card menu, a dialog like "Find similar"), a small
+  helper in `framescout_core` for the folder neighbors (tested with `tmp_path`), user guide.
+- **Effort:** S–M.
+- **Risks:** photos below the result list have no thumbnail yet (show a placeholder or
+  decode on demand, which is slow for RAW); file names that do not follow a numbering give
+  an arbitrary order (fall back to modification time). Closest: F11 "Find similar" (by
+  content, not by position), F61 matches per folder.
+- **Hold point:** no.
+
+### 2. "Use as reference image" from a result card
+- **Problem:** the best reference images are often found during the search itself: a
+  perfect match in the user's own photos is a better example than an image from the web,
+  but adding it means finding the file, uploading it in the profile form and saving.
+- **Solution sketch:** "Use as reference image" in the "More" menu copies the original photo
+  into `references/<profile>/` under the next free `reference-<n>` name through the
+  existing reference code (never overwrites) and adds it to the profile in `profiles.json`
+  under its lock; the next search uses it (the profile fingerprint changes, the photo
+  embeddings stay cached). A notice says that the change takes effect with the next search.
+- **Affected:** `framescout_ui` (card menu), `framescout_core/references.py` and
+  `framescout_core/profiles.py` (add one reference by path), user guide.
+- **Effort:** S–M.
+- **Risks:** a reference taken from the same collection ranks itself and its near-duplicates
+  first (expected, but explain it); a large RAW file as reference is slow to load and needs
+  the RAW decoder; editing `profiles.json` from the results tab must keep the A13/A32
+  locking rules. Closest: A20 (marks feeding back into the search automatically), F73
+  reference weight; this idea is an explicit one-photo action instead.
+- **Hold point:** no new schema (uses the existing reference list); a product decision only
+  if it should take the reference weight into account automatically.
+
+### 3. Tiles as extra crops for small motifs
+- **Problem:** CLIP sees each photo at 224 px. A small motif in a large photo (a bird in a
+  landscape, a car in a street scene, an object on a shelf) is a few pixels in the full image
+  and gets a low score; person detection helps only for people.
+- **Solution sketch:** an opt-in AI setting "Also search small details" adds a fixed grid of
+  overlapping tiles (e.g. 2×2 with 20 % overlap, only for photos larger than about 1500 px)
+  as crops next to the full image and the person crops; a photo's score stays its best crop,
+  so the card names the tile ("Detail top left") and F45's outline shows it. Tiles are a new
+  crop kind in the cache.
+- **Affected:** `framescout_engine.py` (crop generation), `framescout_core/signature.py` (the
+  setting in the feature cache signature, golden values in `tests/test_signature.py`),
+  `framescout_ui/settings.py`, `framescout_scoring` (z-scoring over more crops),
+  `docs/ARCHITECTURE.md`, user guide.
+- **Effort:** M–L.
+- **Risks:** analysis time and cache size grow about fivefold with the setting on; more
+  crops mean more chances for a high false positive (texture of a tile matching a text);
+  needs a local evaluation set before it is offered (E20, E32).
+- **Hold point:** yes – search-quality change and cache signature.
+
+### 4. Pin the downloaded version of each search model
+- **Problem:** the model weights are loaded from the Hugging Face Hub by repository name
+  (`weights_repo` in `framescout_core/models.py`) without a fixed revision. If a repository
+  owner uploads changed weights, a fresh install gets other embeddings under the same
+  cache signature: cached rows of an older install and new rows would be mixed silently in
+  one ranking, and a search is not reproducible between two PCs.
+- **Solution sketch:** add a `weights_revision` (commit hash) per `MODELS` entry and pass it
+  to the download, so that every install loads exactly the evaluated files; a later update
+  of the weights becomes a deliberate change of that hash (and of the signature, if the
+  embeddings change). `Check-FrameScout.bat` could report a cached model whose revision
+  differs.
+- **Affected:** `framescout_core/models.py`, the model loading in `framescout_engine.py`,
+  `framescout_eval.py`, `tests/test_signature.py` if the revision enters the signature,
+  `docs/ARCHITECTURE.md`.
+- **Effort:** S.
+- **Risks:** open_clip's `hf-hub:` loading may not expose a revision argument for every
+  model (then load the file via `huggingface_hub` with `revision=` and pass the local path);
+  a model already downloaded under another revision is downloaded again once; putting the
+  revision into the signature invalidates the cache of all users. Closest: E31/E16 (Hub
+  contacts), E60/E64 (detector weights in the signature).
+- **Hold point:** yes if the revision enters the cache signature (cache invalidation) or a
+  re-download is needed; otherwise not runtime-verifiable without the model download.
+
+### 5. English search text suggestions from an example image
+- **Problem:** search texts must be English (E3). Users who are not native speakers, or who
+  do not know the name of a thing (a breed, a vehicle type, a plant), write texts that CLIP
+  matches poorly, while they often have an example image at hand.
+- **Solution sketch:** in the profile form, "Suggest search texts" ranks a fixed English
+  vocabulary shipped as a text file (a few thousand everyday nouns and adjectives, e.g.
+  objects, animals, vehicles, scenes, colors, materials) against the profile's reference
+  images with the search model already in use, and offers the 10 best terms as chips the
+  user can add to the custom search texts. Nothing is added without a click; no translation.
+- **Affected:** a vocabulary file in `assets/`, a small engine entry point (or reuse of the
+  quick search path) to encode the vocabulary once per model and cache it in `.cache`,
+  `framescout_ui` profile form, user guide.
+- **Effort:** M.
+- **Risks:** zero-shot terms are often generic ("photo", "outdoor") or wrong for artwork; the
+  vocabulary must stay general-purpose and free of a specific domain; the suggestion needs
+  the model loaded in the app process or an engine call (seconds to a minute on CPU).
+- **Hold point:** yes – product decision close to the English-only rule (E3: no translation
+  or language help without a new user decision) and a new asset.
+
+### 6. Keep the subfolder structure when copying matches
+- **Problem:** copying matches is flat. Photos from many event folders end up in one folder,
+  their context (which day, which album) is lost, and photos with the same file name from
+  different cameras become `name (2).jpg`, `name (3).jpg`.
+- **Solution sketch:** an option "Keep subfolders" next to "Copy to folder": each photo is
+  copied to `<target>/<path relative to its photo folder>`; with several photo folders, the
+  photo folder's own name is the first level. Same rules as today otherwise (never replaces
+  a file, "already there" by content, refuses targets inside a photo folder).
+- **Affected:** `framescout_core/copying.py` (target path per photo, tests with
+  `tmp_path`), `framescout_ui/copy_export.py`, the copy setting in `settings.json`
+  (`copy_folders` stays; one new boolean), user guide.
+- **Effort:** S–M.
+- **Risks:** long Windows paths (target path plus relative path beyond 260 characters, see
+  the install path idea of 2026-11-23); two photo folders with the same name need a
+  distinct first level; more folders to create means more failure points to report.
+- **Hold point:** an additive `settings.json` field only (no migration); otherwise no.
+
+### 7. Analysis cache and model downloads on another drive
+- **Problem:** FrameScout keeps `.cache` (model weights of 0.3–1.7 GB per model, the analysis
+  cache and thumbnails of a large library) inside its install folder. On a laptop with a
+  small system SSD this fills the drive, while the photos and free space are on a second
+  drive; moving the install folder breaks `.python` (CLAUDE.md: it cannot be moved).
+- **Solution sketch:** a setting "Storage folder" (default: the install folder) that the
+  start script and the engine read to place `cache.sqlite3`, thumbnails and the model
+  downloads (`TORCH_HOME`, `HF_HOME`, `XDG_CACHE_HOME`, `YOLO_CONFIG_DIR`); "Move storage"
+  copies the existing files to the new folder, checks them and only then switches and
+  offers to delete the old copy. The storage cleanup and the uninstall instructions name the
+  folder.
+- **Affected:** `Start-FrameScout.bat`/`.sh`, `framescout_core` (paths, settings),
+  `framescout_engine.py` (`--cache-dir` exists for the evaluation tool), storage cleanup,
+  `Check-FrameScout.bat`, user guide (uninstalling: one more folder to delete).
+- **Effort:** M.
+- **Risks:** the clean uninstall is no longer "delete one folder"; a storage folder on a
+  removable or network drive that is missing at the start; SQLite on a network share; the
+  move must never lose the cache or `marks.json` (marks stay in `results/`).
+- **Hold point:** yes – folder layout change and a new setting that the scripts read.
+
+### 8. Offline installation from a prepared package folder
+- **Problem:** the installer needs internet for Python, pip packages and (on first search)
+  the model weights. Installing on a second PC, a PC without internet, or reinstalling after
+  a broken update downloads everything again (about 1–3.5 GB with CUDA).
+- **Solution sketch:** `Install-FrameScout.bat prepare <folder>` downloads the portable Python,
+  the pinned wheels (`pip download -r requirements/requirements.txt -c
+  requirements/constraints.txt`) and the default model weights into one folder;
+  `Install-FrameScout.bat offline <folder>` installs from it with `pip install --no-index
+  --find-links` and copies the weights into `.cache`. Checksums are the same as online.
+- **Affected:** `Install-FrameScout.bat`/`.sh`, `install_torch.py`,
+  `framescout_core/portable_python.py`, user guide (installation details).
+- **Effort:** M.
+- **Risks:** wheels are platform specific (Windows CPU vs CUDA vs Linux): the folder must
+  name what it holds; keeping the pins of the folder and the checkout in step; the CUDA
+  wheels alone are about 2.5 GB. Closest: I23 (prebuilt movable bundle), which would make
+  this unnecessary if it comes first.
+- **Hold point:** yes – installer change and downloads; possibly superseded by I23.
