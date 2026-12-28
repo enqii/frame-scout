@@ -425,3 +425,140 @@ Disposition: parked: size L, direct use of OpenCV and a new crop kind in the cac
   "photo" wording across UI and docs.
 - **Hold point:** yes – direct use of a dependency, cache format (new crop kind), product
   decision on scope.
+
+## 2026-12-28
+
+Checked against `docs/ROADMAP.md`, `docs/BACKLOG.md`, `docs/BACKLOG-DONE.md` and the earlier
+ideas (keywords: sort, order, folder, file name, negation, without, verify, checksum, copy2,
+crop, reference, threshold, stands out, histogram, OneDrive, sync, cloud, browser, app window,
+msedge, headless). Closest existing items are named where they touch an idea.
+
+### 1. Show the results in folder and file order
+- **Problem:** the results grid is always in rank order. When a user reviews a whole shoot or
+  event, matches of the same scene are scattered over many pages, and a photo next to a match
+  (taken a second later) is hard to compare with it.
+- **Solution sketch:** a toggle "Order: by score | by folder and file name" in the results
+  toolbar that re-sorts the cards already shown (the same set, the top N of the profile), with
+  the rank still on each card. Natural sort of `relative` (folder label plus relative path), so
+  `IMG_9.jpg` comes before `IMG_10.jpg`. Session state only; `results.json` and the HTML gallery
+  stay in rank order.
+- **Affected:** `framescout_ui/results.py` (toolbar, card order, pager), a small sort key in
+  `framescout_core/results.py` with a test, user guide.
+- **Effort:** S.
+- **Risks:** "jump to the first open photo" (F20) and the pager must follow the chosen order;
+  differs from the HTML gallery (F33 parity) unless the gallery gets the same toggle; F61
+  (matches per folder) covers part of the need, so the triage may merge them.
+- **Hold point:** no (UI only; the gallery question is a small product decision).
+
+### 2. Hint when a search text uses "no", "not" or "without"
+- **Problem:** CLIP handles negation poorly: "a dog without a leash" ranks photos *with* a
+  leash high, because the word "leash" dominates. Users write such texts naturally and then
+  find exactly the photos they wanted to exclude, without knowing why.
+- **Solution sketch:** when a profile's motif, features or own search texts contain a whole
+  word `no`, `not`, `without`, `non` or `except`, the profile form shows one caption: the search
+  model tends to ignore such words; describe what should be visible instead (and, once F6 exists,
+  put the unwanted motif into "Not this"). Only a hint: saving and searching are unchanged.
+- **Affected:** `framescout_ui/profiles.py` (caption), a word check in `framescout_core/profiles.py`
+  with a test, user guide (profiles).
+- **Effort:** S.
+- **Risks:** false hints on phrases like "no. 7" or a name containing "Not"; E3 decided against a
+  language check, so the triage should confirm that a negation hint (English only) is a different
+  kind of hint; the wording must stay short (A51 long captions).
+- **Hold point:** small product decision (a new hint in the form); no dependency, no search change.
+
+### 3. Check copied matches after copying
+- **Problem:** "Copy to folder" (A17) uses `shutil.copy2` and reports success when the copy call
+  returns. On a failing USB stick, a full or flaky network share or a cloud-synced target, a file
+  can end up shorter or empty without an error, and the user only notices after deleting the
+  card or the originals.
+- **Solution sketch:** after each copy, compare the size of the target with the source and, as
+  an opt-in "Thorough check" for small batches, a SHA-256 of both (standard library). A mismatch
+  removes the faulty target file (it was created by this copy, never a pre-existing one), counts
+  the photo as "failed – copy did not match" in the summary and keeps the others.
+- **Affected:** `framescout_core/copying.py` (`_copy_one`, summary), `framescout_ui/copy_export.py`
+  (summary line, opt-in checkbox), tests with `tmp_path` (a patched copy that truncates), user guide.
+- **Effort:** S.
+- **Risks:** a size check costs one `stat` per file, a hash reads every file twice (slow on a
+  network share, hence opt-in); `CLAUDE.md` rule 7 asks for an observed failure: the triage must
+  judge whether a silent short copy is likely enough (it would lose the user's copy, not the
+  original); the removal must only ever touch the file this copy wrote.
+- **Hold point:** no (standard library, no format change).
+
+### 4. Crop a reference image to the motif when adding it
+- **Problem:** reference images often show the motif small, among other people, objects or
+  background. The reference embedding then also matches that background, and the user has no way
+  inside FrameScout to cut the reference down to what matters; they have to crop it in another
+  program first.
+- **Solution sketch:** after an upload in the profile form, an optional "Crop" step with four
+  sliders (left, top, right, bottom in percent) and a live preview drawn with Pillow (already
+  installed with Streamlit, no new package); the cropped image is saved as the reference file,
+  the original upload is not kept. Existing references stay as they are.
+- **Affected:** `framescout_ui/profiles.py` (upload flow), `framescout_core/references.py` (save
+  a cropped copy, tested with a tiny generated image), user guide.
+- **Effort:** M.
+- **Risks:** sliders are clumsy compared to a drag rectangle (a drag widget would be a new
+  dependency); a changed reference changes the `search_fingerprint`, so earlier results show as
+  changed – correct, but worth a line in the guide; it changes what references contribute to the
+  score, which should be checked on a small local evaluation set.
+- **Hold point:** yes – search quality (reference contribution; evaluation first) and the UI
+  decision sliders vs. a new drag-rectangle dependency.
+
+### 5. "No photo stands out" notice per profile
+- **Problem:** the results always show the top N photos, even when the motif is not in the folder
+  at all. The scores are scaled per search, so the first card looks like a strong match; users
+  then review pages of near-random photos before concluding that nothing is there.
+- **Solution sketch:** from the score distribution already stored per profile (F53 `histogram`)
+  and the top scores, compute how far the best photos lie above the bulk of the folder (e.g. the
+  gap between the best score and the 99th percentile, relative to the spread). Below a cut-off,
+  show one caption above the results: "No photo clearly stands out for this profile – the motif
+  may be missing, or the search texts may need other words." Never a statement that the motif is
+  absent; scores stay heuristics.
+- **Affected:** `framescout_scoring` (one function, numpy, tested), `framescout_ui/results.py`
+  (caption), user guide ("What the numbers mean").
+- **Effort:** S–M.
+- **Risks:** the cut-off depends on the model, the folder size and the number of search texts;
+  a too eager notice discourages users from reviewing real but subtle matches (small subjects in
+  group photos); needs a small local evaluation set with folders with and without the motif;
+  must not read as certainty (rule 6).
+- **Hold point:** yes – a product decision on how results are interpreted, and an evaluation on
+  a local set first (score interpretation).
+
+### 6. Warn when the FrameScout folder is inside a synced cloud folder
+- **Problem:** on many Windows PCs "Documents" and "Desktop" are redirected into OneDrive. A
+  FrameScout folder there makes the sync client upload `.venv`, `.python` and `.cache` (several
+  GB, tens of thousands of files), and `results/marks.json`, `profiles.json` and
+  `cache.sqlite3` can get conflict copies (`marks-<PC name>.json`) or be locked during a write,
+  which loses marks or breaks the cache. F21 (cloud-only *photos*) is a different case.
+- **Solution sketch:** the installer and `Check-FrameScout.bat` check whether the install folder
+  lies under `%OneDrive%`, `%OneDriveConsumer%`, `%OneDriveCommercial%` (environment variables
+  set by OneDrive) or a folder containing `.dropbox` / Google Drive markers, and print a warning
+  that recommends a folder outside them (e.g. `%LOCALAPPDATA%\FrameScout` or `C:\FrameScout`);
+  no block, no automatic move. The same check in the app's "Check installation" self-test.
+- **Affected:** `Install-FrameScout.bat`/`.sh` (Linux: no-op), `framescout_core/install_check.py`
+  (path check, tested with fake environment variables), user guide (installation).
+- **Effort:** S.
+- **Risks:** a user may deliberately sync results; markers of other sync tools vary, so only the
+  well-known ones are named and the rest is a known limit; the warning must not appear for a
+  OneDrive folder that is merely next to the install folder.
+- **Hold point:** no (standard library, a warning only).
+
+### 7. Open the app in its own window instead of a browser tab
+- **Problem:** `Start-FrameScout.bat` opens the app as a tab in the default browser. Users lose
+  it among other tabs, close it by accident with the browser, and it does not feel like the
+  "simple Windows application" the project aims for (`CLAUDE.md` purpose).
+- **Solution sketch:** an opt-in setting "Open in its own window": if Microsoft Edge is present
+  (it is on every current Windows), start it with `--app=http://127.0.0.1:<port>` and a separate
+  `--user-data-dir` under `.cache/` so it gets its own taskbar entry and no address bar;
+  otherwise fall back to the default browser. Today Streamlit opens the browser itself
+  (`--server.headless false`) and `framescout_core/app_instance.py` only opens it for an app that
+  runs already; with the setting on, the app starts headless and `app_instance` opens the window
+  once the port answers. Nothing new is installed.
+- **Affected:** `framescout_core/app_instance.py` (browser start, tested with a fake launcher),
+  `Start-FrameScout.bat`/`.sh` (Linux: default browser), `framescout_ui/settings.py`, user guide.
+- **Effort:** S–M.
+- **Risks:** Edge paths differ between installs (look it up via the App Paths registry key or
+  `where`); a separate profile in `.cache/` must be removed with the folder (clean uninstall
+  holds, since everything lives in the FrameScout folder); behavior on a PC where Edge was
+  removed or is managed by a company policy; not runtime-testable in CI.
+- **Hold point:** yes – a product decision on the start behavior (and it cannot be verified
+  without Windows, so the PR would be "not runtime-tested").
